@@ -30,7 +30,9 @@ class StyleBorder {
               WidgetBit.inline(
                 tree,
                 WidgetPlaceholder(
-                  debugLabel: '${tree.element.localName}--$kCssBorder',
+                  debugLabel: kDebugMode
+                      ? '${tree.element.localName}--$kCssBorder'
+                      : null,
                   child: tree.build(),
                 ),
               ),
@@ -56,7 +58,8 @@ class StyleBorder {
               : placeholder;
           return WidgetPlaceholder(
             builder: (ctx, _) => _buildBorder(tree, ctx, child, border),
-            debugLabel: '${tree.element.localName}--$kCssBorder',
+            debugLabel:
+                kDebugMode ? '${tree.element.localName}--$kCssBorder' : null,
           );
         },
         priority: BoxModel.border,
