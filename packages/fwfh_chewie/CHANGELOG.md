@@ -1,3 +1,7 @@
+## Unreleased
+
+- Import `package:flutter/widgets.dart` instead of `package:flutter/material.dart` in the video player (widgets APIs only).
+
 ## 0.17.0-beta.1
 
 - Add support for flutter_widget_from_html_core@0.18.0-beta.1 (#1632)
