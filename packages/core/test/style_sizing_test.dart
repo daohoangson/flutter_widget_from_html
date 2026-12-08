@@ -591,6 +591,28 @@ Future<void> main() async {
       );
     });
 
+    testWidgets('computeDryBaseline', (tester) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CssSizing(
+              key: key,
+              child: const Text('Hello'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final renderBox = key.renderBox;
+      final baseline = renderBox.getDryBaseline(
+        renderBox.constraints,
+        TextBaseline.alphabetic,
+      );
+      expect(baseline, isNotNull);
+    });
+
     group('_guessChildSize with 2 dimensions', () {
       testWidgets('respect wide child', (tester) async {
         final key = GlobalKey();
@@ -689,6 +711,29 @@ Future<void> main() async {
         );
         await tester.pumpAndSettle();
         expect(key.renderBox.size, equals(const Size(30, 600)));
+      });
+
+      testWidgets('child without dry baseline', (tester) async {
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          Center(
+            child: CssSizing(
+              key: key,
+              preferredHeight: const CssSizingValue.value(100),
+              preferredWidth: const CssSizingValue.value(100),
+              child: RichText(
+                text: const WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: RawImage(width: 10, height: 10),
+                ),
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(key.renderBox.size, equals(const Size(100, 100)));
       });
     });
 

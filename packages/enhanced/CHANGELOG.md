@@ -1,3 +1,27 @@
+## 0.18.0-beta.1
+
+- Add support for Flutter and material_ui Material themes with automatic detection and a materialThemeMode override (#1632)
+- Add Material theme support to audio controls and Android fullscreen video routes (#1632)
+- Update minimum chewie to 1.16.2, video_player to 2.14.0 and flutter_svg to 2.3.0 (#1632)
+- Update minimum webview_flutter to 4.14.1, webview_flutter_android to 4.14.0 and webview_flutter_wkwebview to 3.25.1 (#1632)
+- Requires Flutter 3.44 or later (#1632)
+
+## 0.17.4
+
+- Add support for CSS `font-size: xxx-large` (#1593, authored by @dariyooo)
+- Improve `<summary>` keyboard and screen reader accessibility (#1626)
+- Fix obsolete async parses resetting the widget factory (#1625)
+- Fix platform support metadata on pub.dev (#1630)
+
+## 0.17.3
+
+- Add support for standalone CSS `border-*` properties (#1570, authored by @CaptainDario)
+- Add support for 3-value CSS shorthand for `margin` and `padding` (#1577)
+- Add support for cached_network_image@4.0.0 (#1621)
+- Fix `text-align` handling for `<li>` content layout (#1578)
+- Fix incorrect Hebrew characters in the `list-style-type: hebrew` counter (#1612)
+- Fix missing `computeDryBaseline` override breaking custom `RenderBox` subclasses on Flutter 3.32+ (#1584)
+
 ## 0.17.2
 
 - Add `text-emphasis` / `text-emphasis-style` support (#1561, authored by @CaptainDario)

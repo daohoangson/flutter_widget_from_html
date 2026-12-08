@@ -11,6 +11,7 @@ import 'core_data.dart';
 import 'core_helpers.dart';
 import 'core_widget_factory.dart';
 import 'internal/core_build_tree.dart';
+import 'material_theme.dart';
 
 final _logger = Logger('fwfh.HtmlWidget');
 
@@ -51,6 +52,13 @@ class HtmlWidget extends StatefulWidget {
   /// ```
   final dom.NodeList? parsedNodes;
 
+  /// Selects the Material library used by links, loading indicators and
+  /// tooltips.
+  ///
+  /// Defaults to [MaterialThemeMode.auto], which follows the nearest Material
+  /// theme ancestor and falls back to Flutter's in-framework Material library.
+  final MaterialThemeMode materialThemeMode;
+
   /// The custom [WidgetFactory] builder.
   final WidgetFactory Function()? factoryBuilder;
 
@@ -78,6 +86,7 @@ class HtmlWidget extends StatefulWidget {
   /// - [enableCaching]
   /// - [html]
   /// - [parsedNodes]
+  /// - [materialThemeMode]
   /// - [renderMode]
   /// - [textStyle]
   List<dynamic> get rebuildTriggers => [
@@ -86,6 +95,7 @@ class HtmlWidget extends StatefulWidget {
         enableCaching,
         html,
         parsedNodes,
+        materialThemeMode,
         renderMode,
         textStyle,
         ..._rebuildTriggers ?? const [],
@@ -120,6 +130,7 @@ class HtmlWidget extends StatefulWidget {
     this.onTapImage,
     this.onTapUrl,
     this.parsedNodes,
+    this.materialThemeMode = MaterialThemeMode.auto,
     List<dynamic>? rebuildTriggers,
     this.renderMode = RenderMode.column,
     this.textStyle,
@@ -134,6 +145,7 @@ class HtmlWidgetState extends State<HtmlWidget> {
   late final InheritanceResolvers _rootResolvers;
   late final WidgetFactory _wf;
 
+  int _buildGeneration = 0;
   Widget? _cache;
   Future<Widget>? _future;
   InheritedProperties? _rootProperties;
@@ -189,12 +201,14 @@ class HtmlWidgetState extends State<HtmlWidget> {
       needsRebuild = true;
     }
 
-    if (widget.textStyle != oldWidget.textStyle) {
+    if (widget.materialThemeMode != oldWidget.materialThemeMode ||
+        widget.textStyle != oldWidget.textStyle) {
       // performance critical
       _rootProperties = null;
     }
 
     if (needsRebuild) {
+      _buildGeneration++;
       _cache = null;
       _future = buildAsync ? _buildAsync() : null;
     }
@@ -207,7 +221,7 @@ class HtmlWidgetState extends State<HtmlWidget> {
       return FutureBuilder<Widget>(
         builder: (context, snapshot) {
           if (snapshot.hasData) {
-            return snapshot.requireData;
+            return _wrapper(snapshot.requireData);
           } else if (snapshot.hasError) {
             return _sliverToBoxAdapterIfNeeded(
               _wf.onErrorBuilder(
@@ -224,7 +238,7 @@ class HtmlWidgetState extends State<HtmlWidget> {
             );
           }
         },
-        future: future.then(_wrapper),
+        future: future,
       );
     }
 
@@ -240,12 +254,14 @@ class HtmlWidgetState extends State<HtmlWidget> {
 
   Future<Widget> _buildAsync() async {
     if (widget.html.isEmpty && widget.parsedNodes == null) {
-      return Future.sync(() => _sliverOrWidget0);
+      return await Future.sync(() => _sliverOrWidget0);
     }
 
+    final generation = _buildGeneration;
     final dom.NodeList domNodes =
         widget.parsedNodes ?? await compute(parseHtmlToNodes, widget.html);
-    if (!mounted) {
+    // An obsolete parse must not reset the factory used by the current body.
+    if (!mounted || generation != _buildGeneration) {
       return _sliverOrWidget0;
     }
 

@@ -18,22 +18,6 @@ void mockWebViewPlatform() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   messenger.setMockMessageHandler(
-    // TODO: remove this when webview_flutter_android version >= 4.1.0
-    'dev.flutter.pigeon.webview_flutter_android.InstanceManagerHostApi.clear',
-    (_) => Future.value(emptyList),
-  );
-  messenger.setMockMessageHandler(
-    // TODO: remove this when webview_flutter_android version >= 4.1.0
-    'dev.flutter.pigeon.webview_flutter_android.WebViewHostApi.setWebContentsDebuggingEnabled',
-    (message) async {
-      final decodedMessage = codec.decodeMessage(message) as List<Object?>;
-      FakeWebViewController.instance?.debuggingEnabled =
-          decodedMessage[0] == true;
-      return emptyList;
-    },
-  );
-
-  messenger.setMockMessageHandler(
     'dev.flutter.pigeon.webview_flutter_android.PigeonInternalInstanceManager.clear',
     (_) => Future.value(emptyList),
   );
@@ -203,6 +187,10 @@ class __FakeAndroidWebViewController extends FakeWebViewController
       throw UnimplementedError();
 
   @override
+  Future<void> setInsetsForWebContentToIgnore(dynamic insets) =>
+      throw UnimplementedError();
+
+  @override
   Future<void> setMediaPlaybackRequiresUserGesture(bool require) async {
     androidMediaPlaybackRequiresUserGesture = require;
   }
@@ -226,6 +214,10 @@ class __FakeAndroidWebViewController extends FakeWebViewController
 
   @override
   Future<void> setUseWideViewPort(bool use) => throw UnimplementedError();
+
+  @override
+  Future<void> setWebAuthenticationSupport(WebAuthenticationSupport support) =>
+      throw UnimplementedError();
 
   @override
   int get webViewIdentifier => throw UnimplementedError();

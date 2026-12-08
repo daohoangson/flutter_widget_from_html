@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:mocktail_image_network/mocktail_image_network.dart';
 
 import '_.dart';
@@ -39,13 +41,15 @@ void main() {
   testWidgets('renders top text', (WidgetTester tester) async {
     const html = '<span style="vertical-align: top">Foo</span> bar';
     final explained = await explain(tester, html);
-    expect(explained, equals('[RichText:(:[RichText:(:Foo)]@top(: bar))]'));
+    expect(explained,
+        equals('[LineAlignedRichText:(:[RichText:(:Foo)]@top(: bar))]'));
   });
 
   testWidgets('renders bottom text', (WidgetTester tester) async {
     const html = '<span style="vertical-align: bottom">Foo</span> bar';
     final explained = await explain(tester, html);
-    expect(explained, equals('[RichText:(:[RichText:(:Foo)]@bottom(: bar))]'));
+    expect(explained,
+        equals('[LineAlignedRichText:(:[RichText:(:Foo)]@bottom(: bar))]'));
   });
 
   testWidgets('renders middle text', (WidgetTester tester) async {
@@ -89,13 +93,17 @@ void main() {
   testWidgets('renders styling', (WidgetTester tester) async {
     const html = '<span style="vertical-align: top">F<em>o</em>o</span> bar';
     final e = await explain(tester, html);
-    expect(e, equals('[RichText:(:[RichText:(:F(+i:o)(:o))]@top(: bar))]'));
+    expect(
+        e,
+        equals(
+            '[LineAlignedRichText:(:[RichText:(:F(+i:o)(:o))]@top(: bar))]'));
   });
 
   testWidgets('renders styling from outside', (WidgetTester tester) async {
     const html = '<em><span style="vertical-align: top">Foo</span></em> bar';
     final explained = await explain(tester, html);
-    expect(explained, equals('[RichText:(:[RichText:(+i:Foo)]@top(: bar))]'));
+    expect(explained,
+        equals('[LineAlignedRichText:(:[RichText:(+i:Foo)]@top(: bar))]'));
   });
 
   group('isBlockElement', () {
@@ -189,14 +197,16 @@ void main() {
       const html = 'Foo <span style="display: inline; '
           'vertical-align: top">bar</span>';
       final explained = await explain(tester, html);
-      expect(explained, equals('[RichText:(:Foo [RichText:(:bar)]@top)]'));
+      expect(explained,
+          equals('[LineAlignedRichText:(:Foo [RichText:(:bar)]@top)]'));
     });
 
     testWidgets('display: inline-block', (WidgetTester tester) async {
       const html = 'Foo <span style="display: inline-block; '
           'vertical-align: top">bar</span>';
       final explained = await explain(tester, html);
-      expect(explained, equals('[RichText:(:Foo [RichText:(:bar)]@top)]'));
+      expect(explained,
+          equals('[LineAlignedRichText:(:Foo [RichText:(:bar)]@top)]'));
     });
 
     testWidgets('display: block', (WidgetTester tester) async {
@@ -240,7 +250,8 @@ void main() {
       testWidgets('renders top image', (WidgetTester tester) async {
         const html = '<img src="$imgSrc" style="vertical-align: top" /> foo';
         final explained = await imgExplain(tester, html);
-        expect(explained, equals('[RichText:(:$imgRendered@top(: foo))]'));
+        expect(explained,
+            equals('[LineAlignedRichText:(:$imgRendered@top(: foo))]'));
       });
 
       testWidgets('renders after image', (WidgetTester tester) async {
@@ -277,5 +288,30 @@ void main() {
       final explained = await explain(tester, html);
       expect(explained, contains('Foo'));
     });
+  });
+
+  testWidgets('ValignBaseline computeDryBaseline', (tester) async {
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValignBaselineContainer(
+            child: ValignBaseline(
+              key: key,
+              index: 0,
+              child: const Text('Hello'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final renderBox = key.renderBox;
+    final baseline = renderBox.getDryBaseline(
+      renderBox.constraints,
+      TextBaseline.alphabetic,
+    );
+    expect(baseline, isNotNull);
   });
 }
