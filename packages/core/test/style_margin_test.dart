@@ -899,6 +899,32 @@ void main() {
         expect(child, equals(const Rect.fromLTWH(90, 0, 10, 10)));
       });
 
+      for (final tight in [false, true]) {
+        final suffix = tight ? ' with tight constraints' : '';
+
+        testWidgets('aligns left value, right auto$suffix', (tester) async {
+          final key = await tester.pumpSizedBox(
+            left: 20,
+            right: double.infinity,
+            tight: tight,
+          );
+
+          final child = tester.getRect(find.byKey(key));
+          expect(child, equals(const Rect.fromLTWH(20, 0, 10, 10)));
+        });
+
+        testWidgets('aligns left auto, right value$suffix', (tester) async {
+          final key = await tester.pumpSizedBox(
+            left: double.infinity,
+            right: 20,
+            tight: tight,
+          );
+
+          final child = tester.getRect(find.byKey(key));
+          expect(child, equals(const Rect.fromLTWH(70, 0, 10, 10)));
+        });
+      }
+
       testWidgets('aligns values', (tester) async {
         final key = await tester.pumpSizedBox(left: 20, right: 30);
 
@@ -918,6 +944,51 @@ void main() {
         final child = tester.getSize(find.byKey(key));
         expect(child, equals(const Size(0, 10)));
       });
+    });
+
+    group('renderMode', () {
+      const margins = {
+        'margin: 0 auto': 375.0,
+        'margin-left: 20px; margin-right: auto': 20.0,
+        'margin-left: auto; margin-right: 20px': 730.0,
+      };
+
+      const renderModes = {
+        'column': RenderMode.column,
+        'listView': RenderMode.listView,
+        'sliverList': RenderMode.sliverList,
+      };
+
+      for (final MapEntry(key: name, value: renderMode)
+          in renderModes.entries) {
+        for (final margin in margins.entries) {
+          testWidgets('$name ${margin.key}', (tester) async {
+            tester.setWindowSize(const Size(800, 600));
+            final hw = HtmlWidget(
+              '<div style="width: 50px; ${margin.key}">Foo</div>',
+              renderMode: renderMode,
+            );
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: renderMode == RenderMode.sliverList
+                      ? CustomScrollView(slivers: [hw])
+                      : hw,
+                ),
+              ),
+            );
+
+            final child = tester.getRect(
+              find.descendant(
+                of: find.byType(HorizontalMargin),
+                matching: find.byType(CssSizing),
+              ),
+            );
+            expect(child.left, equals(margin.value));
+            expect(child.width, equals(50));
+          });
+        }
+      }
     });
   });
 }

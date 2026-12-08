@@ -116,15 +116,22 @@ class _HorizontalMarginRenderObject extends RenderShiftedBox {
 
     if (identical(fn, ChildLayoutHelper.layoutChild)) {
       final delta = max(.0, fullSize.width - childSize.width);
-      final leftWeight = _left.or(fullSize.width);
-      final totalWeight = leftWeight + _right.or(fullSize.width);
-      final leftMax = totalWeight == .0 ? .0 : delta / totalWeight * leftWeight;
-
       final data = scopedChild.parentData! as BoxParentData;
-      data.offset = Offset(min(_left, leftMax), 0);
+      data.offset = Offset(_computeLeft(delta), 0);
     }
 
     return fullSize;
+  }
+
+  double _computeLeft(double delta) {
+    if (_left.isInfinite) {
+      return _right.isInfinite ? delta / 2 : max(.0, delta - _right);
+    }
+    if (_right.isInfinite || marginsOrZero == .0) {
+      return min(_left, delta);
+    }
+
+    return min(_left, delta / marginsOrZero * _left);
   }
 }
 
