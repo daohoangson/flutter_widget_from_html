@@ -5,7 +5,7 @@ import 'package:csslib/parser.dart' as css_parser;
 import 'package:csslib/visitor.dart' as css;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_widget_from_html_core/src/core_helpers.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:flutter_widget_from_html_core/src/internal/core_parser.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 
@@ -393,10 +393,8 @@ void main() async {
       group(
         'gradient',
         () {
-          const size = Size(200, 100);
-
-          // ── linear-gradient ─────────────────────────────────────────────
-          const linearCases = <String, String>{
+          const testCases = <String, String>{
+            // linear-gradient
             'linear/to_bottom': 'linear-gradient(to bottom, #e74c3c, #3498db)',
             'linear/to_right': 'linear-gradient(to right, #e74c3c, #3498db)',
             'linear/45deg': 'linear-gradient(45deg, #e74c3c, #f39c12, #3498db)',
@@ -408,26 +406,8 @@ void main() async {
                 'linear-gradient(to right, transparent, #3498db)',
             'repeating-linear':
                 'repeating-linear-gradient(to right, #e74c3c 0%, #3498db 20%)',
-          };
 
-          for (final entry in linearCases.entries) {
-            testGoldens(
-              entry.key,
-              (tester) async {
-                final g = _parseAs<CssLinearGradient>(entry.value);
-                await tester.pumpWidgetBuilder(
-                  _GradientBox(gradient: _toFlutterGradient(g), size: size),
-                  wrapper: materialAppWrapper(theme: ThemeData.light()),
-                  surfaceSize: size,
-                );
-                await screenMatchesGolden(tester, entry.key);
-              },
-              skip: goldenSkip != null,
-            );
-          }
-
-          // ── radial-gradient ─────────────────────────────────────────────
-          const radialCases = <String, String>{
+            // radial-gradient
             'radial/default_ellipse': 'radial-gradient(#e74c3c, #3498db)',
             'radial/circle': 'radial-gradient(circle, #e74c3c, #3498db)',
             'radial/circle_at_top_right':
@@ -436,26 +416,8 @@ void main() async {
                 'radial-gradient(at bottom left, #e74c3c, #3498db)',
             'repeating-radial':
                 'repeating-radial-gradient(circle, #e74c3c 0%, #3498db 20%)',
-          };
 
-          for (final entry in radialCases.entries) {
-            testGoldens(
-              entry.key,
-              (tester) async {
-                final g = _parseAs<CssRadialGradient>(entry.value);
-                await tester.pumpWidgetBuilder(
-                  _GradientBox(gradient: _toFlutterGradient(g), size: size),
-                  wrapper: materialAppWrapper(theme: ThemeData.light()),
-                  surfaceSize: size,
-                );
-                await screenMatchesGolden(tester, entry.key);
-              },
-              skip: goldenSkip != null,
-            );
-          }
-
-          // ── conic-gradient ───────────────────────────────────────────────
-          const conicCases = <String, String>{
+            // conic-gradient
             'conic/default':
                 'conic-gradient(#e74c3c, #f39c12, #2ecc71, #3498db)',
             'conic/from_45deg': 'conic-gradient(from 45deg, #e74c3c, #3498db)',
@@ -467,17 +429,19 @@ void main() async {
                 'repeating-conic-gradient(from 0deg, #e74c3c 0%, #3498db 25%)',
           };
 
-          for (final entry in conicCases.entries) {
+          for (final testCase in testCases.entries) {
             testGoldens(
-              entry.key,
+              testCase.key,
               (tester) async {
-                final g = _parseAs<CssConicGradient>(entry.value);
                 await tester.pumpWidgetBuilder(
-                  _GradientBox(gradient: _toFlutterGradient(g), size: size),
+                  HtmlWidget(
+                    '<div style="background-image: ${testCase.value}; '
+                    'width: 200px; height: 100px"></div>',
+                  ),
                   wrapper: materialAppWrapper(theme: ThemeData.light()),
-                  surfaceSize: size,
+                  surfaceSize: const Size(200, 100),
                 );
-                await screenMatchesGolden(tester, entry.key);
+                await screenMatchesGolden(tester, testCase.key);
               },
               skip: goldenSkip != null,
             );
@@ -503,189 +467,4 @@ const _eps = 1e-4;
 void _expectAlignmentApprox(Alignment a, Alignment b) {
   expect(a.x, closeTo(b.x, _eps), reason: 'x: $a vs $b');
   expect(a.y, closeTo(b.y, _eps), reason: 'y: $a vs $b');
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Golden helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Converts a parsed [CssGradient] to the corresponding Flutter [Gradient].
-///
-/// Stop positions:
-/// - If **all** stops carry explicit positions they are forwarded as-is.
-/// - Otherwise, Flutter automatically spaces them evenly (`stops: null`).
-Gradient _toFlutterGradient(CssGradient g) {
-  final colors = g.stops.map((s) => s.color).toList(growable: false);
-  final allHavePositions = g.stops.every((s) => s.position != null);
-  final rawStops = allHavePositions
-      ? g.stops.map((s) => s.position!).toList(growable: false)
-      : null;
-
-  // Flutter's TileMode.repeated tiles outside the [begin,end] vector but not
-  // within it, so it has no effect when the vector spans the whole box.
-  // Manually expand the stop pattern to cover [0,1] instead.
-  final (effectiveColors, effectiveStops) = g.repeating
-      ? _expandRepeatingStops(colors, rawStops)
-      : (colors, rawStops);
-
-  return switch (g) {
-    CssLinearGradient(:final begin, :final end) => LinearGradient(
-        begin: begin,
-        end: end,
-        colors: effectiveColors,
-        stops: effectiveStops,
-      ),
-    CssRadialGradient(:final center, :final isCircle) => RadialGradient(
-        center: center,
-        colors: effectiveColors,
-        stops: effectiveStops,
-        transform: _RadialFarthestCornerTransform(
-          center,
-          isCircle: isCircle,
-        ),
-      ),
-    CssConicGradient(:final center, :final startAngle) => SweepGradient(
-        center: center,
-        startAngle: 0,
-        colors: effectiveColors,
-        stops: effectiveStops,
-        transform: _ConicAlignTransform(center, startAngle),
-      ),
-  };
-}
-
-/// Expands a repeating gradient's stop pattern to cover [0, 1].
-///
-/// Flutter's [TileMode.repeated] tiles outside the gradient vector but not
-/// within [0, 1], so it produces no visible repetition when the vector spans
-/// the full bounding box.  Manually repeating the tile fixes this.
-(List<Color>, List<double>?) _expandRepeatingStops(
-  List<Color> colors,
-  List<double>? stops,
-) {
-  if (stops == null || stops.length < 2) {
-    return (colors, stops);
-  }
-  final period = stops.last - stops.first;
-  if (period <= 0 || stops.last >= 1.0) {
-    return (colors, stops);
-  }
-
-  final outColors = <Color>[];
-  final outStops = <double>[];
-
-  var offset = 0.0;
-  outer:
-  while (true) {
-    for (var i = 0; i < stops.length; i++) {
-      final s = offset + (stops[i] - stops.first);
-      if (s >= 1.0) {
-        outStops.add(1.0);
-        outColors.add(colors[i]);
-        break outer;
-      }
-      outStops.add(s);
-      outColors.add(colors[i]);
-    }
-    offset += period;
-  }
-
-  return (outColors, outStops);
-}
-
-/// Applies CSS [farthest-corner] sizing to a Flutter [RadialGradient].
-///
-/// Flutter's [RadialGradient] defaults to `radius: 0.5` (half the shortest
-/// side). CSS defaults to `farthest-corner`, meaning the last stop should
-/// reach the furthest extent of the bounding box from the gradient centre.
-///
-/// * **Circle** – radius = Euclidean distance from centre to farthest corner.
-/// * **Ellipse** – each axis scaled independently to the farthest distance
-///   in that dimension (CSS spec §4.2.1).
-class _RadialFarthestCornerTransform implements GradientTransform {
-  final Alignment center;
-  final bool isCircle;
-
-  const _RadialFarthestCornerTransform(
-    this.center, {
-    required this.isCircle,
-  });
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    // Flutter's RadialGradient pixel radius = shortestSide × 0.5.
-    final baseR = bounds.shortestSide / 2.0;
-    if (baseR == 0) {
-      return null;
-    }
-
-    // Gradient centre in absolute pixel coordinates.
-    final cx = bounds.left + bounds.width * (center.x + 1) / 2;
-    final cy = bounds.top + bounds.height * (center.y + 1) / 2;
-
-    final maxDx = max(cx - bounds.left, bounds.right - cx);
-    final maxDy = max(cy - bounds.top, bounds.bottom - cy);
-
-    final double scaleX;
-    final double scaleY;
-    if (isCircle) {
-      // Euclidean distance to the farthest corner.
-      final farDist = sqrt(maxDx * maxDx + maxDy * maxDy);
-      if (farDist == 0) {
-        return null;
-      }
-      scaleX = farDist / baseR;
-      scaleY = scaleX;
-    } else {
-      if (maxDx == 0 || maxDy == 0) {
-        return null;
-      }
-      scaleX = maxDx / baseR;
-      scaleY = maxDy / baseR;
-    }
-
-    // M maps gradient space → screen space:
-    //   screen = S(scaleX, scaleY) · (gradient − centre) + centre
-    return Matrix4.identity()
-      ..translate(cx, cy)
-      ..scale(scaleX, scaleY, 1.0)
-      ..translate(-cx, -cy);
-  }
-}
-
-class _ConicAlignTransform implements GradientTransform {
-  final Alignment center;
-  final double startAngle;
-
-  const _ConicAlignTransform(this.center, this.startAngle);
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    final cx = bounds.left + bounds.width * (center.x + 1) / 2;
-    final cy = bounds.top + bounds.height * (center.y + 1) / 2;
-    final angle = startAngle - pi / 2;
-    return Matrix4.identity()
-      ..translate(cx, cy)
-      ..rotateZ(angle)
-      ..translate(-cx, -cy);
-  }
-}
-
-/// A simple fixed-size box filled with [gradient], used as the golden subject.
-class _GradientBox extends StatelessWidget {
-  final Gradient gradient;
-  final Size size;
-
-  const _GradientBox({required this.gradient, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size.width,
-      height: size.height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: gradient),
-      ),
-    );
-  }
 }
