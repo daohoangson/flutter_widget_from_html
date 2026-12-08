@@ -85,8 +85,9 @@ class StyleBoxShadow {
     CssColor? color;
     var inset = false;
     final lengths = <CssLength>[];
+    var lastLengthIndex = -1;
 
-    for (final expression in expressions) {
+    for (final (i, expression) in expressions.indexed) {
       if (expression is css.LiteralTerm &&
           expression.valueAsString == kCssBoxShadowInset) {
         if (inset) {
@@ -98,7 +99,14 @@ class StyleBoxShadow {
 
       final length = tryParseCssLength(expression);
       if (length != null) {
+        final isSplit = lengths.isNotEmpty && lastLengthIndex != i - 1;
+        if (isSplit ||
+            length.unit == CssLengthUnit.auto ||
+            length.unit == CssLengthUnit.percentage) {
+          return null;
+        }
         lengths.add(length);
+        lastLengthIndex = i;
         continue;
       }
 

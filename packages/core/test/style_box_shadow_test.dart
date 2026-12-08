@@ -167,6 +167,11 @@ void main() {
       const invalids = {
         'one length': '1px',
         'five lengths': '1px 2px 3px 4px 5px',
+        'auto offset': 'auto 1px red',
+        'percentage offset': '1px 10% red',
+        'percentage blur radius': '1px 2px 10% red',
+        'auto spread radius': '1px 2px 3px auto red',
+        'split lengths': '1px red 2px',
         'negative blur radius': '1px 2px -3px',
         'two colors': 'red 1px 2px blue',
         'two insets': 'inset inset 1px 2px',
@@ -180,17 +185,19 @@ void main() {
           final explained = await explain(tester, html);
           expect(explained, equals('[CssBlock:child=[RichText:(:Foo)]]'));
         });
-      }
 
-      testWidgets('keeps previous valid value', (WidgetTester tester) async {
-        const html =
-            '<div style="box-shadow: 1px 2px red; box-shadow: 1px">Foo</div>';
-        final explained = await explain(tester, html);
-        expect(
-          explained,
-          equals('[Container:boxShadow=[#FFFF0000 1.0,2.0 0.0 0.0],$foo]'),
-        );
-      });
+        testWidgets('${invalid.key} keeps previous valid value', (
+          WidgetTester tester,
+        ) async {
+          final html = '<div style="box-shadow: 1px 1px red; '
+              'box-shadow: ${invalid.value}">Foo</div>';
+          final explained = await explain(tester, html);
+          expect(
+            explained,
+            equals('[Container:boxShadow=[#FFFF0000 1.0,1.0 0.0 0.0],$foo]'),
+          );
+        });
+      }
     });
   });
 }
