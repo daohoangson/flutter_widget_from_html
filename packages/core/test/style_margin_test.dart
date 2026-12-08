@@ -117,6 +117,49 @@ void main() {
     });
   });
 
+  group('3 values', () {
+    testWidgets('parses all', (WidgetTester tester) async {
+      const html = '<div style="margin: 1px 2px 3px">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[SizedBox:0.0x1.0],'
+          '[HorizontalMargin:left=2,right=2,child=[CssBlock:child=[RichText:(:Foo)]]],'
+          '[SizedBox:0.0x3.0]',
+        ),
+      );
+    });
+
+    testWidgets('parses all (rtl)', (WidgetTester tester) async {
+      const html = '<div style="margin: 1px 2px 3px">Foo</div>';
+      final explained = await explain(tester, html, rtl: true);
+      expect(
+        explained,
+        equals(
+          '[SizedBox:0.0x1.0],'
+          '[HorizontalMargin:left=2,right=2,child='
+          '[CssBlock:child=[RichText:dir=rtl,(:Foo)]]'
+          '],'
+          '[SizedBox:0.0x3.0]',
+        ),
+      );
+    });
+
+    testWidgets('parses top and bottom only', (WidgetTester tester) async {
+      const html = '<div style="margin: 1px 0 3px">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[SizedBox:0.0x1.0],'
+          '[CssBlock:child=[RichText:(:Foo)]],'
+          '[SizedBox:0.0x3.0]',
+        ),
+      );
+    });
+  });
+
   group('2 values', () {
     testWidgets('parses both', (WidgetTester tester) async {
       const html = '<div style="margin: 5px 10px">Foo</div>';
@@ -756,6 +799,33 @@ void main() {
       expect(drySize, equals(const Size(50, 10)));
     });
 
+    testWidgets('computeDryBaseline', (tester) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 100,
+              child: HorizontalMargin(
+                key: key,
+                left: 10,
+                right: 10,
+                child: const Text('Hello'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final renderBox = key.renderBox;
+      final baseline = renderBox.getDryBaseline(
+        renderBox.constraints,
+        TextBaseline.alphabetic,
+      );
+      expect(baseline, isNotNull);
+    });
+
     group('computeMaxIntrinsicWidth', () {
       testWidgets('computes with child', (tester) async {
         await tester.pumpSizedBox(left: 1, right: 2);
@@ -808,6 +878,17 @@ void main() {
         expect(child, equals(const Rect.fromLTWH(45, 0, 10, 10)));
       });
 
+      testWidgets('aligns center with tight constraints', (tester) async {
+        final key = await tester.pumpSizedBox(
+          left: double.infinity,
+          right: double.infinity,
+          tight: true,
+        );
+
+        final child = tester.getRect(find.byKey(key));
+        expect(child, equals(const Rect.fromLTWH(45, 0, 10, 10)));
+      });
+
       testWidgets('aligns right', (tester) async {
         final key = await tester.pumpSizedBox(left: double.infinity);
 
@@ -817,6 +898,32 @@ void main() {
         final child = tester.getRect(find.byKey(key));
         expect(child, equals(const Rect.fromLTWH(90, 0, 10, 10)));
       });
+
+      for (final tight in [false, true]) {
+        final suffix = tight ? ' with tight constraints' : '';
+
+        testWidgets('aligns left value, right auto$suffix', (tester) async {
+          final key = await tester.pumpSizedBox(
+            left: 20,
+            right: double.infinity,
+            tight: tight,
+          );
+
+          final child = tester.getRect(find.byKey(key));
+          expect(child, equals(const Rect.fromLTWH(20, 0, 10, 10)));
+        });
+
+        testWidgets('aligns left auto, right value$suffix', (tester) async {
+          final key = await tester.pumpSizedBox(
+            left: double.infinity,
+            right: 20,
+            tight: tight,
+          );
+
+          final child = tester.getRect(find.byKey(key));
+          expect(child, equals(const Rect.fromLTWH(70, 0, 10, 10)));
+        });
+      }
 
       testWidgets('aligns values', (tester) async {
         final key = await tester.pumpSizedBox(left: 20, right: 30);
@@ -838,6 +945,51 @@ void main() {
         expect(child, equals(const Size(0, 10)));
       });
     });
+
+    group('renderMode', () {
+      const margins = {
+        'margin: 0 auto': 375.0,
+        'margin-left: 20px; margin-right: auto': 20.0,
+        'margin-left: auto; margin-right: 20px': 730.0,
+      };
+
+      const renderModes = {
+        'column': RenderMode.column,
+        'listView': RenderMode.listView,
+        'sliverList': RenderMode.sliverList,
+      };
+
+      for (final MapEntry(key: name, value: renderMode)
+          in renderModes.entries) {
+        for (final margin in margins.entries) {
+          testWidgets('$name ${margin.key}', (tester) async {
+            tester.setWindowSize(const Size(800, 600));
+            final hw = HtmlWidget(
+              '<div style="width: 50px; ${margin.key}">Foo</div>',
+              renderMode: renderMode,
+            );
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: renderMode == RenderMode.sliverList
+                      ? CustomScrollView(slivers: [hw])
+                      : hw,
+                ),
+              ),
+            );
+
+            final child = tester.getRect(
+              find.descendant(
+                of: find.byType(HorizontalMargin),
+                matching: find.byType(CssSizing),
+              ),
+            );
+            expect(child.left, equals(margin.value));
+            expect(child.width, equals(50));
+          });
+        }
+      }
+    });
   });
 }
 
@@ -849,24 +1001,26 @@ extension on WidgetTester {
     bool isNull = false,
     double left = .0,
     double right = .0,
+    bool tight = false,
   }) async {
     setWindowSize(const Size(100, 100));
 
     final key = GlobalKey();
+    final margin = HorizontalMargin(
+      left: left,
+      right: right,
+      child: isNull
+          ? null
+          : SizedBox(
+              height: 10,
+              key: key,
+              width: 10,
+            ),
+    );
     await pumpWidget(
       Align(
         alignment: Alignment.topLeft,
-        child: HorizontalMargin(
-          left: left,
-          right: right,
-          child: isNull
-              ? null
-              : SizedBox(
-                  height: 10,
-                  key: key,
-                  width: 10,
-                ),
-        ),
+        child: tight ? SizedBox(width: 100, child: margin) : margin,
       ),
     );
 

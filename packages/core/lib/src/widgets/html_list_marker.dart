@@ -88,6 +88,7 @@ class _ListMarkerRenderObject extends RenderBox {
       return;
     }
 
+    __textPainter?.dispose();
     __textPainter = null;
     _textStyle = v;
     markNeedsLayout();
@@ -98,8 +99,22 @@ class _ListMarkerRenderObject extends RenderBox {
       _textPainter.computeDistanceToActualBaseline(baseline);
 
   @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) =>
+      _textPainter.computeDistanceToActualBaseline(baseline);
+
+  @override
   Size computeDryLayout(BoxConstraints constraints) =>
       constraints.constrain(_textPainter.size);
+
+  @override
+  void dispose() {
+    __textPainter?.dispose();
+    __textPainter = null;
+    super.dispose();
+  }
 
   @override
   void paint(PaintingContext context, Offset offset) {
