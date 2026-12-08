@@ -184,7 +184,8 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
       if (borderIsUniform) {
         decoration = decoration.copyWith(borderRadius: effectiveRadius);
         clipBehavior = Clip.hardEdge;
-      } else if (effectiveBorder is Border && effectiveRadius != BorderRadius.zero) {
+      } else if (effectiveBorder is Border &&
+          effectiveRadius != BorderRadius.zero) {
         // Non-uniform border + radius: paint each border side along the
         // rounded-rect outline using a CustomPainter (the same canvas/Paint
         // mechanism used in html_list_marker.dart). The border is removed

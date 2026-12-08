@@ -112,10 +112,8 @@ class StyleSizing {
     final pw = input.preferredWidth;
     final ph = input.preferredHeight;
     final hasExplicitPreferredSize =
-        (pw != null &&
-            pw != k100percent &&
-            pw.unit != CssLengthUnit.auto) ||
-        (ph != null && ph.unit != CssLengthUnit.auto);
+        (pw != null && pw != k100percent && pw.unit != CssLengthUnit.auto) ||
+            (ph != null && ph.unit != CssLengthUnit.auto);
     if (placeholder.isEmpty && !hasExplicitPreferredSize) {
       return placeholder;
     }

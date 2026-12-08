@@ -43,8 +43,10 @@ Future<void> main() async {
     // would be outside with the wrong min(w,h)=100 * 25% = 25px radius).
     final path = clipper.getClip(const Size(200, 100));
     expect(path.contains(const Offset(100, 50)), isTrue);
-    expect(path.contains(const Offset(135, 50)), isTrue); // 35px from centre, within ~39.5px radius
-    expect(path.contains(const Offset(160, 50)), isFalse); // 60px from centre, outside
+    expect(path.contains(const Offset(135, 50)),
+        isTrue); // 35px from centre, within ~39.5px radius
+    expect(path.contains(const Offset(160, 50)),
+        isFalse); // 60px from centre, outside
   });
 
   testWidgets('ellipse', (WidgetTester tester) async {
@@ -90,7 +92,8 @@ Future<void> main() async {
     // rounded corner.
     final path = clipper.getClip(const Size(200, 100));
     expect(path.contains(const Offset(100, 50)), isTrue);
-    expect(path.contains(const Offset(41, 11)), isFalse); // just inside corner, clipped by radius
+    expect(path.contains(const Offset(41, 11)),
+        isFalse); // just inside corner, clipped by radius
   });
 
   testWidgets('xywh', (WidgetTester tester) async {
@@ -150,7 +153,8 @@ Future<void> main() async {
       expect(find.byType(ClipPath), findsOneWidget);
     });
 
-    testWidgets('empty div without clip-path collapses', (WidgetTester tester) async {
+    testWidgets('empty div without clip-path collapses',
+        (WidgetTester tester) async {
       const html = '<div></div>';
       await explain(tester, html);
 
@@ -171,17 +175,27 @@ Future<void> main() async {
         'goldens',
         () {
           const testCases = <String, String>{
-            'polygon': '<div style="width: 100px; height: 100px; background: #E91E63; clip-path: polygon(0% 0%, 100% 0%, 50% 100%);"></div>',
-            'circle': '<div style="width: 100px; height: 100px; background: #2196F3; clip-path: circle(50% at 50% 50%);"></div>',
-            'ellipse': '<div style="width: 100px; height: 100px; background: #4CAF50; clip-path: ellipse(25% 40% at 50% 50%);"></div>',
-            'inset': '<div style="width: 100px; height: 100px; background: #FF9800; clip-path: inset(10% 20% round 8px);"></div>',
-            'rect': '<div style="width: 100px; height: 100px; background: #9C27B0; clip-path: rect(10% 80% 90% 20%);"></div>',
-            'rect_round': '<div style="width: 100px; height: 100px; background: #9C27B0; clip-path: rect(10% 80% 90% 20% round 10px);"></div>',
-            'xywh': '<div style="width: 100px; height: 100px; background: #00BCD4; clip-path: xywh(10% 20% 50% 40%);"></div>',
-            'xywh_round': '<div style="width: 100px; height: 100px; background: #00BCD4; clip-path: xywh(10% 20% 50% 40% round 10px);"></div>',
-            'none': '<div style="width: 100px; height: 100px; background: #795548; clip-path: none;"></div>',
+            'polygon':
+                '<div style="width: 100px; height: 100px; background: #E91E63; clip-path: polygon(0% 0%, 100% 0%, 50% 100%);"></div>',
+            'circle':
+                '<div style="width: 100px; height: 100px; background: #2196F3; clip-path: circle(50% at 50% 50%);"></div>',
+            'ellipse':
+                '<div style="width: 100px; height: 100px; background: #4CAF50; clip-path: ellipse(25% 40% at 50% 50%);"></div>',
+            'inset':
+                '<div style="width: 100px; height: 100px; background: #FF9800; clip-path: inset(10% 20% round 8px);"></div>',
+            'rect':
+                '<div style="width: 100px; height: 100px; background: #9C27B0; clip-path: rect(10% 80% 90% 20%);"></div>',
+            'rect_round':
+                '<div style="width: 100px; height: 100px; background: #9C27B0; clip-path: rect(10% 80% 90% 20% round 10px);"></div>',
+            'xywh':
+                '<div style="width: 100px; height: 100px; background: #00BCD4; clip-path: xywh(10% 20% 50% 40%);"></div>',
+            'xywh_round':
+                '<div style="width: 100px; height: 100px; background: #00BCD4; clip-path: xywh(10% 20% 50% 40% round 10px);"></div>',
+            'none':
+                '<div style="width: 100px; height: 100px; background: #795548; clip-path: none;"></div>',
             // path() requires SvgFactory; without it the element renders unclipped.
-            'path': '<div style="width: 100px; height: 100px; background: #000; clip-path: path(\'M 50 5 L 61 35 L 95 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 5 35 L 39 35 Z\');"></div>',
+            'path':
+                '<div style="width: 100px; height: 100px; background: #000; clip-path: path(\'M 50 5 L 61 35 L 95 35 L 68 57 L 79 91 L 50 70 L 21 91 L 32 57 L 5 35 L 39 35 Z\');"></div>',
           };
 
           for (final testCase in testCases.entries) {
