@@ -73,6 +73,31 @@ Future<void> main() async {
       expect(explained, equals('[RichText:(:Foo (color=#FFFF0000:bar))]'));
     });
 
+    testWidgets('renders currentColor in mixed case', (tester) async {
+      const html =
+          '<div style="color: red; background-color: currentColor">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[Container:color=#FFFF0000,child='
+          '[CssBlock:child=[RichText:(#FFFF0000:Foo)]]]',
+        ),
+      );
+    });
+
+    testWidgets('overwrites with uppercase TRANSPARENT', (tester) async {
+      const html = '<div style="background-color: red; '
+          'background-color: TRANSPARENT">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[Container:color=#00000000,child=[CssBlock:child=[RichText:(:Foo)]]]',
+        ),
+      );
+    });
+
     testWidgets('renders currentcolor', (WidgetTester tester) async {
       const html = '<div style="background-color: currentcolor">Foo</div>';
       final explained = await explain(tester, html);
