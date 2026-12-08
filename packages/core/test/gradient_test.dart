@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:csslib/parser.dart' as css_parser;
@@ -380,19 +381,12 @@ void main() async {
     });
   });
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // Golden tests
-  //
-  // Linux-only check is intentionally bypassed so goldens can be generated and
-  // verified on any platform.  Re-enable the check before merging to main:
-  //   final goldenSkip = Platform.isLinux ? null : 'Linux only';
-  // ───────────────────────────────────────────────────────────────────────────
-
-  // null = never skip (bypassed).  Restore before merging:
-  //   Platform.isLinux ? null : 'Linux only'
-  // ignore: avoid_redundant_argument_values
-  // ignore: prefer_const_declarations
-  final String? goldenSkip = null;
+  final goldenSkipEnvVar = Platform.environment['GOLDEN_SKIP'];
+  final goldenSkip = goldenSkipEnvVar == null
+      ? Platform.isLinux
+          ? null
+          : 'Linux only'
+      : 'GOLDEN_SKIP=$goldenSkipEnvVar';
 
   GoldenToolkit.runWithConfiguration(
     () {
@@ -403,12 +397,9 @@ void main() async {
 
           // ── linear-gradient ─────────────────────────────────────────────
           const linearCases = <String, String>{
-            'linear/to_bottom':
-                'linear-gradient(to bottom, #e74c3c, #3498db)',
-            'linear/to_right':
-                'linear-gradient(to right, #e74c3c, #3498db)',
-            'linear/45deg':
-                'linear-gradient(45deg, #e74c3c, #f39c12, #3498db)',
+            'linear/to_bottom': 'linear-gradient(to bottom, #e74c3c, #3498db)',
+            'linear/to_right': 'linear-gradient(to right, #e74c3c, #3498db)',
+            'linear/45deg': 'linear-gradient(45deg, #e74c3c, #f39c12, #3498db)',
             'linear/to_bottom_right':
                 'linear-gradient(to bottom right, #e74c3c, #3498db)',
             'linear/explicit_stops':
@@ -437,10 +428,8 @@ void main() async {
 
           // ── radial-gradient ─────────────────────────────────────────────
           const radialCases = <String, String>{
-            'radial/default_ellipse':
-                'radial-gradient(#e74c3c, #3498db)',
-            'radial/circle':
-                'radial-gradient(circle, #e74c3c, #3498db)',
+            'radial/default_ellipse': 'radial-gradient(#e74c3c, #3498db)',
+            'radial/circle': 'radial-gradient(circle, #e74c3c, #3498db)',
             'radial/circle_at_top_right':
                 'radial-gradient(circle at top right, #e74c3c, #3498db)',
             'radial/at_bottom_left':
@@ -469,8 +458,7 @@ void main() async {
           const conicCases = <String, String>{
             'conic/default':
                 'conic-gradient(#e74c3c, #f39c12, #2ecc71, #3498db)',
-            'conic/from_45deg':
-                'conic-gradient(from 45deg, #e74c3c, #3498db)',
+            'conic/from_45deg': 'conic-gradient(from 45deg, #e74c3c, #3498db)',
             'conic/at_top_left':
                 'conic-gradient(at top left, #e74c3c, #3498db)',
             'conic/explicit_stops':
@@ -499,7 +487,8 @@ void main() async {
       );
     },
     config: GoldenToolkitConfiguration(
-      fileNameFactory: (name) => '$kGoldenFilePrefix/background/gradient/$name.png',
+      fileNameFactory: (name) =>
+          '$kGoldenFilePrefix/background/gradient/$name.png',
     ),
   );
 }
@@ -535,8 +524,9 @@ Gradient _toFlutterGradient(CssGradient g) {
   // Flutter's TileMode.repeated tiles outside the [begin,end] vector but not
   // within it, so it has no effect when the vector spans the whole box.
   // Manually expand the stop pattern to cover [0,1] instead.
-  final (effectiveColors, effectiveStops) =
-      g.repeating ? _expandRepeatingStops(colors, rawStops) : (colors, rawStops);
+  final (effectiveColors, effectiveStops) = g.repeating
+      ? _expandRepeatingStops(colors, rawStops)
+      : (colors, rawStops);
 
   return switch (g) {
     CssLinearGradient(:final begin, :final end) => LinearGradient(
@@ -544,13 +534,11 @@ Gradient _toFlutterGradient(CssGradient g) {
         end: end,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
       ),
     CssRadialGradient(:final center, :final isCircle) => RadialGradient(
         center: center,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
         transform: _RadialFarthestCornerTransform(
           center,
           isCircle: isCircle,
@@ -559,10 +547,8 @@ Gradient _toFlutterGradient(CssGradient g) {
     CssConicGradient(:final center, :final startAngle) => SweepGradient(
         center: center,
         startAngle: 0,
-        endAngle: 2 * pi,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
         transform: _ConicAlignTransform(center, startAngle),
       ),
   };
@@ -577,9 +563,13 @@ Gradient _toFlutterGradient(CssGradient g) {
   List<Color> colors,
   List<double>? stops,
 ) {
-  if (stops == null || stops.length < 2) return (colors, stops);
+  if (stops == null || stops.length < 2) {
+    return (colors, stops);
+  }
   final period = stops.last - stops.first;
-  if (period <= 0 || stops.last >= 1.0) return (colors, stops);
+  if (period <= 0 || stops.last >= 1.0) {
+    return (colors, stops);
+  }
 
   final outColors = <Color>[];
   final outStops = <double>[];
@@ -625,7 +615,9 @@ class _RadialFarthestCornerTransform implements GradientTransform {
   Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
     // Flutter's RadialGradient pixel radius = shortestSide × 0.5.
     final baseR = bounds.shortestSide / 2.0;
-    if (baseR == 0) return null;
+    if (baseR == 0) {
+      return null;
+    }
 
     // Gradient centre in absolute pixel coordinates.
     final cx = bounds.left + bounds.width * (center.x + 1) / 2;
@@ -639,11 +631,15 @@ class _RadialFarthestCornerTransform implements GradientTransform {
     if (isCircle) {
       // Euclidean distance to the farthest corner.
       final farDist = sqrt(maxDx * maxDx + maxDy * maxDy);
-      if (farDist == 0) return null;
+      if (farDist == 0) {
+        return null;
+      }
       scaleX = farDist / baseR;
       scaleY = scaleX;
     } else {
-      if (maxDx == 0 || maxDy == 0) return null;
+      if (maxDx == 0 || maxDy == 0) {
+        return null;
+      }
       scaleX = maxDx / baseR;
       scaleY = maxDy / baseR;
     }

@@ -59,9 +59,8 @@ class StyleBackground {
                 tree,
                 child,
                 color: resolvedColor,
-                gradient: gradient != null
-                    ? _cssGradientToFlutter(gradient)
-                    : null,
+                gradient:
+                    gradient != null ? _cssGradientToFlutter(gradient) : null,
                 image: image,
               );
             },
@@ -386,8 +385,9 @@ Gradient _cssGradientToFlutter(CssGradient g) {
   // Flutter's TileMode.repeated tiles outside the [begin,end] vector but not
   // within it, so it has no effect when the vector spans the whole box.
   // Manually expand the stop pattern to cover [0,1] instead.
-  final (effectiveColors, effectiveStops) =
-      g.repeating ? _expandRepeatingStops(colors, rawStops) : (colors, rawStops);
+  final (effectiveColors, effectiveStops) = g.repeating
+      ? _expandRepeatingStops(colors, rawStops)
+      : (colors, rawStops);
 
   return switch (g) {
     CssLinearGradient(:final begin, :final end) => LinearGradient(
@@ -395,13 +395,11 @@ Gradient _cssGradientToFlutter(CssGradient g) {
         end: end,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
       ),
     CssRadialGradient(:final center, :final isCircle) => RadialGradient(
         center: center,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
         transform: _RadialFarthestCornerTransform(center, isCircle: isCircle),
       ),
     CssConicGradient(:final center, :final startAngle) => SweepGradient(
@@ -409,10 +407,8 @@ Gradient _cssGradientToFlutter(CssGradient g) {
         // Always sweep the full 0→2π so stop positions map correctly and
         // TileMode.clamp doesn't produce a clamped wedge before startAngle.
         startAngle: 0,
-        endAngle: 2 * pi,
         colors: effectiveColors,
         stops: effectiveStops,
-        tileMode: TileMode.clamp,
         // Rotate around the gradient's own center:
         //   • -π/2 maps CSS 12 o'clock → Flutter 3 o'clock origin
         //   • + startAngle applies the CSS `from <angle>` offset
@@ -430,9 +426,13 @@ Gradient _cssGradientToFlutter(CssGradient g) {
   List<Color> colors,
   List<double>? stops,
 ) {
-  if (stops == null || stops.length < 2) return (colors, stops);
+  if (stops == null || stops.length < 2) {
+    return (colors, stops);
+  }
   final period = stops.last - stops.first;
-  if (period <= 0 || stops.last >= 1.0) return (colors, stops);
+  if (period <= 0 || stops.last >= 1.0) {
+    return (colors, stops);
+  }
 
   final outColors = <Color>[];
   final outStops = <double>[];
@@ -473,7 +473,9 @@ class _RadialFarthestCornerTransform implements GradientTransform {
   @override
   Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
     final baseR = bounds.shortestSide / 2.0;
-    if (baseR == 0) return null;
+    if (baseR == 0) {
+      return null;
+    }
 
     final cx = bounds.left + bounds.width * (center.x + 1) / 2;
     final cy = bounds.top + bounds.height * (center.y + 1) / 2;
@@ -485,11 +487,15 @@ class _RadialFarthestCornerTransform implements GradientTransform {
     final double scaleY;
     if (isCircle) {
       final farDist = sqrt(maxDx * maxDx + maxDy * maxDy);
-      if (farDist == 0) return null;
+      if (farDist == 0) {
+        return null;
+      }
       scaleX = farDist / baseR;
       scaleY = scaleX;
     } else {
-      if (maxDx == 0 || maxDy == 0) return null;
+      if (maxDx == 0 || maxDy == 0) {
+        return null;
+      }
       scaleX = maxDx / baseR;
       scaleY = maxDy / baseR;
     }
