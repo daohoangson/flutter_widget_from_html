@@ -2,15 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 void mockVideoPlayerPlatform() => _FakeVideoPlayerPlatform();
 
-class _FakeVideoPlayerPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements VideoPlayerPlatform {
+class _FakeVideoPlayerPlatform extends VideoPlayerPlatform
+    with MockPlatformInterfaceMixin {
   var _nextTextureId = 0;
 
   final uris = <int, String?>{};
@@ -20,33 +18,14 @@ class _FakeVideoPlayerPlatform extends Fake
   }
 
   @override
-  Widget buildView(int textureId) {
-    // TODO: remove this method when we bump chewie minimum version
+  Widget buildViewWithOptions(VideoViewOptions options) {
     return const Placeholder();
   }
 
   @override
-  // TODO: remove lint ignore when we bump chewie minimum version
-  // ignore: type_annotate_public_apis
-  Widget buildViewWithOptions(options) {
-    return const Placeholder();
-  }
-
-  @override
-  Future<int?> create(DataSource dataSource) async {
+  Future<int?> createWithOptions(VideoCreationOptions options) async {
     final textureId = _nextTextureId++;
-    uris[textureId] = dataSource.uri;
-    return textureId;
-  }
-
-  @override
-  // TODO: remove lint ignore when we bump chewie minimum version
-  // ignore: type_annotate_public_apis
-  Future<int?> createWithOptions(options) async {
-    final textureId = _nextTextureId++;
-    // TODO: remove lint ignore when we bump chewie minimum version
-    // ignore: unnecessary_cast
-    uris[textureId] = options.dataSource.uri as String?;
+    uris[textureId] = options.dataSource.uri;
     return textureId;
   }
 

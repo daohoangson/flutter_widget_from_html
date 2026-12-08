@@ -1,23 +1,26 @@
 name: flutter_widget_from_html_core
-version: 0.17.2
+version: 0.18.0-beta.1
 description: Flutter package to render html as widgets that focuses on correctness and extensibility.
 homepage: https://github.com/daohoangson/flutter_widget_from_html/tree/master/packages/core
 
 environment:
-  flutter: ">=3.32.0"
+  flutter: ">=3.44.0"
   sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
   csslib: ">=0.17.0 <2.0.0"
+  cupertino_ui: ">=1.0.2 <1.1.0"
   flutter:
     sdk: flutter
   html: ^0.15.0
   logging: ^1.0.0
+  material_ui: ^1.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   golden_toolkit: ^0.15.0
+  leak_tracker_flutter_testing: any
   lint: any
   mocktail: any
   mocktail_image_network: ^1.0.0
@@ -28,7 +31,7 @@ flutter:
     - test/images/
 
 funding:
-  - https://patreon.com/daohoangson
+  - https://www.patreon.com/daohoangson
   - https://buymeacoffee.com/daohoangson
 
 screenshots:

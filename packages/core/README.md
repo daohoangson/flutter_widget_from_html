@@ -13,11 +13,13 @@ Supports [70+ most popular tags](https://demo.fwfh.dev/supported/tags.html).
 
 ## Getting Started
 
+Requires Flutter 3.44.0 or later and Dart 3.12.0 or later.
+
 Add this to your app's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_widget_from_html_core: ^0.17.2
+  flutter_widget_from_html_core: ^0.18.0-beta.1
 ```
 
 ## Usage
@@ -42,6 +44,11 @@ HtmlWidget(
   ''',
 
   // all other parameters are optional, a few notable params:
+
+  // follow the nearest package:flutter/material.dart or package:material_ui
+  // Theme automatically (the default); explicit flutter and materialUi modes
+  // are also available
+  materialThemeMode: MaterialThemeMode.auto,
 
   // specify custom styling for an element
   // see supported inline styling below
@@ -91,6 +98,16 @@ HtmlWidget(
 ),
 ```
 
+### Material themes
+
+`MaterialThemeMode.auto` uses the nearest in-framework Flutter Material or
+`package:material_ui` theme for link colors, loading indicators and tooltips.
+Mixed and nested theme trees are supported. Use `MaterialThemeMode.flutter` or
+`MaterialThemeMode.materialUi` to force one library even when the other theme is
+nearer. With no Material theme, auto mode falls back to Flutter's in-framework
+Material defaults for backwards compatibility; inherited text styling still
+takes normal CSS precedence, including in Cupertino-only applications.
+
 ## Callbacks
 
 - onTapUrl: return `true` to indicate the URL tap was handled; when not handled and the URL is an in-page anchor (e.g. `#id` or `${baseUrl}#id`), it scrolls to the anchor automatically.
@@ -112,8 +129,9 @@ Below tags are the ones that have special meaning / styling, all other tags will
   - Attributes: `type`, `start`, `reversed`
   - Inline style `list-style-type` with 50+ predefined counter styles including `decimal`, `disc`, `circle`, `square`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman`, `lower-greek`, `cjk-decimal`, `cjk-ideographic`, `hiragana`, `katakana`, `hebrew`, `georgian`, `armenian`, `korean-hangul-formal`, and more. Also supports custom string literals (e.g., `'★'`).
 - TABLE/CAPTION/THEAD/TBODY/TFOOT/TR/TD/TH with support for:
-  - TABLE attributes `border`, `cellpadding`, `cellspacing`
-  - TD/TH attributes `colspan`, `rowspan`, `valign`
+  - TABLE attributes `align`, `bgcolor`, `border`, `cellpadding`, `cellspacing`, `width`
+  - TR attributes `align`, `bgcolor`
+  - TD/TH attributes `align`, `bgcolor`, `colspan`, `rowspan`, `valign`, `width`
   - Table is scrollable if columns are too wide
 - ABBR, ACRONYM, ADDRESS, ARTICLE, ASIDE, B, BIG, BLOCKQUOTE, BR, CENTER, CITE, CODE,
   DD, DEL, DETAILS, DFN, DIV, DL, DT, EM, FIGCAPTION, FIGURE, FONT, FOOTER, HEADER, HR, I, INS,
@@ -165,7 +183,7 @@ These tags and their contents will be ignored:
     - gap: value in `em`, `%`, `pt` and `px`
     - justify-content: flex-start/flex-end/center/space-between/space-around/space-evenly
 - font-family
-- font-size: absolute (e.g. `xx-large`), relative (`larger`, `smaller`) or values in `em`, `%`, `pt` and `px`
+- font-size: absolute (`xx-small` through `xxx-large`), relative (`larger`, `smaller`) or values in `em`, `%`, `pt` and `px`
 - font-style: italic/normal
 - font-weight: bold/normal/100..900
 - line-height: `normal`, number or value in `em`, `%`, `pt` and `px`
@@ -177,7 +195,7 @@ These tags and their contents will be ignored:
   - padding-top, padding-right, padding-bottom, padding-left
   - padding-block-start, padding-block-end
   - padding-inline-start, padding-inline-end
-- vertical-align: baseline/top/bottom/middle/sub/super
+- vertical-align: baseline/top/bottom/middle/sub/super (inline top/bottom align to the line box)
 - text-align (similar to `align` attribute)
 - text-decoration
   - text-decoration-color: `currentcolor`, hex values, `rgb()`, `hsl()` or named colors

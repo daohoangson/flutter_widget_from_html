@@ -209,7 +209,7 @@ void main() {
         equals(
           '[Column:children='
           '[CssBlock:child=[RichText:(:1)]],'
-          '[SizedBox:0.0x10.0],'
+          '[_LineBox],'
           '[CssBlock:child=[RichText:(:2)]]'
           ']',
         ),
@@ -228,10 +228,20 @@ void main() {
       expect(explained, equals('[RichText:(:Foo)]'));
     });
 
-    testWidgets('renders without new line at bottom, 3 of 3', (tester) async {
+    testWidgets('renders a BR-only anonymous block after block content', (
+      tester,
+    ) async {
       const html = '<div>Foo</div><br />';
       final explained = await explain(tester, html);
-      expect(explained, equals('[CssBlock:child=[RichText:(:Foo)]]'));
+      expect(
+        explained,
+        equals(
+          '[Column:children='
+          '[CssBlock:child=[RichText:(:Foo)]],'
+          '[_LineBox]'
+          ']',
+        ),
+      );
     });
   });
 
@@ -381,6 +391,13 @@ void main() {
     testWidgets('skips STYLE tag', (WidgetTester tester) async {
       const html = '<style>.xxx { color: red; }</style>'
           '<span class="xxx">Foo</span>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:Foo)]'));
+    });
+
+    testWidgets('skips TITLE tag', (WidgetTester tester) async {
+      const html = '<html><head><title>Bar</title></head>'
+          '<body>Foo</body></html>';
       final explained = await explain(tester, html);
       expect(explained, equals('[RichText:(:Foo)]'));
     });
@@ -608,6 +625,13 @@ void main() {
           '(#FF00FF00:green)(#8000FF00:green 50%))]',
         ),
       );
+    });
+
+    testWidgets('skips invalid hex values', (WidgetTester tester) async {
+      const html = '<span style="color: #ggg">a</span>'
+          '<span style="color: #F00">b</span>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:a(#FFFF0000:b))]'));
     });
 
     testWidgets('renders overlaps', (WidgetTester tester) async {
@@ -1129,6 +1153,12 @@ void main() {
       const html = '<small>Foo</small>';
       final explained = await explain(tester, html);
       expect(explained, equals('[RichText:(@8.3:Foo)]'));
+    });
+
+    testWidgets('renders xxx-large', (WidgetTester tester) async {
+      const html = '<span style="font-size: xxx-large">Foo</span>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(@30.0:Foo)]'));
     });
 
     testWidgets('renders xx-large', (WidgetTester tester) async {

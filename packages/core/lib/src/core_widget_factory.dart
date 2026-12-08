@@ -1,10 +1,5 @@
 import 'package:csslib/visitor.dart' as css;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart'
-    show
-        // we want to limit Material usages to be as generic as possible
-        CircularProgressIndicator,
-        Tooltip;
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:logging/logging.dart';
@@ -18,7 +13,12 @@ import 'internal/margin_vertical.dart';
 import 'internal/platform_specific/fallback.dart'
     if (dart.library.io) 'internal/platform_specific/io.dart';
 import 'internal/text_ops.dart' as text_ops;
+import 'material_theme.dart';
 import 'utils/css_counter_style.dart';
+import 'widgets/line_aligned_rich_text.dart';
+
+// https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-dimension-values
+final _dimensionRegExp = RegExp(r'^[\t\n\f\r ]*(\d+)(?:\.(\d*))?(%)?');
 
 final _logger = Logger('fwfh.WidgetFactory');
 
@@ -27,7 +27,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   /// Setting this property to true replaces the default with a static [Text].
   /// This property is most useful for testing purposes.
   ///
-  /// Defaults to `false`, resulting in a [CircularProgressIndicator].
+  /// Defaults to `false`, resulting in a Material progress indicator.
   static bool debugDeterministicLoadingWidget = false;
 
   final _recognizersNeedDisposing = <GestureRecognizer>[];
@@ -45,6 +45,10 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   BuildOp? _tagPre;
   TagTable? _tagTable;
   HtmlWidget? _widget;
+
+  /// The Material library mode configured by the current [HtmlWidget].
+  MaterialThemeMode get materialThemeMode =>
+      _widget?.materialThemeMode ?? MaterialThemeMode.auto;
 
   /// Builds [Align].
   Widget? buildAlign(
@@ -435,7 +439,9 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
                 DefaultSelectionStyle.defaultColor
             : null;
 
-        Widget built = RichText(
+        final buildRichText =
+            CssLineSpan.contains(text) ? LineAlignedRichText.new : RichText.new;
+        Widget built = buildRichText(
           maxLines: maxLines,
           overflow: tree.overflow,
           selectionColor: selectionColor,
@@ -480,9 +486,13 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     );
   }
 
-  /// Builds [Tooltip].
+  /// Builds a Material tooltip.
   Widget? buildTooltip(BuildTree tree, Widget child, String message) =>
-      Tooltip(message: message, child: child);
+      buildMaterialTooltip(
+        child: child,
+        message: message,
+        mode: materialThemeMode,
+      );
 
   StylesMap? customStylesBuilder(dom.Element element) =>
       _widget?.customStylesBuilder?.call(element);
@@ -520,13 +530,12 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
       CssWhitespace.normal,
       Directionality.maybeOf(context) ?? TextDirection.ltr,
       DefaultTextStyle.of(context).style,
+      resolveMaterialThemeMode(context, materialThemeMode),
 
       // performance critical
       // avoid adding broad dependencies like MediaQuery.of(context)
       // because it may invalidate our root properties too often
-      // TODO: remove lint ignore when our minimum Flutter version >= 3.16
-      // ignore: deprecated_member_use
-      TextScaleFactor(MediaQuery.textScaleFactorOf(context)),
+      TextScaleFactor(MediaQuery.textScalerOf(context).scale(1)),
     ];
   }
 
@@ -630,7 +639,11 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         padding: const EdgeInsets.all(8),
         child: debugDeterministicLoadingWidget
             ? const Text('Loading...')
-            : CircularProgressIndicator.adaptive(value: loadingProgress),
+            : buildMaterialProgressIndicator(
+                context,
+                mode: materialThemeMode,
+                value: loadingProgress,
+              ),
       ),
     );
   }
@@ -640,7 +653,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   /// Returns `true` if there is a callback and it has handled the tap.
   Future<bool> onTapCallback(String url) async {
     final callback = _widget?.onTapUrl;
-    return callback != null ? callback(url) : false;
+    return callback != null && await callback(url);
   }
 
   /// Handles user tapping a link.
@@ -890,6 +903,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         tree.register(tagRuby);
 
       case 'style':
+      case 'title':
       case kTagScript:
         tree.register(
           const BuildOp.v2(
@@ -974,6 +988,20 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
               priority: Early.attributeAlign,
             ),
           );
+        case kAttributeBgColor:
+          switch (localName) {
+            case kTagTable:
+            case kTagTableRow:
+            case kTagTableHeaderCell:
+            case kTagTableCell:
+              tree.register(
+                const BuildOp.v2(
+                  debugLabel: kAttributeBgColor,
+                  defaultStyles: _cssBackgroundColorFromAttribute,
+                  priority: Early.attributeBgColor,
+                ),
+              );
+          }
         case kAttributeDir:
           tree.register(
             const BuildOp.v2(
@@ -984,6 +1012,19 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
           );
         case kAttributeId:
           tree.register(Anchor(this, attribute.value).buildOp);
+        case kAttributeWidth:
+          switch (localName) {
+            case kTagTable:
+            case kTagTableCell:
+            case kTagTableHeaderCell:
+              tree.register(
+                const BuildOp.v2(
+                  debugLabel: kAttributeWidth,
+                  defaultStyles: _cssWidthFromAttribute,
+                  priority: Early.attributeWidth,
+                ),
+              );
+          }
       }
     }
   }
@@ -1166,6 +1207,11 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
   // TODO: switch to use constant function literal when available
   // https://github.com/dart-lang/language/issues/1048
+  static StylesMap _cssBackgroundColorFromAttribute(dom.Element element) {
+    final value = element.attributes[kAttributeBgColor];
+    return value != null ? {kCssBackgroundColor: value} : const {};
+  }
+
   static StylesMap _cssDirectionFromAttribute(dom.Element element) {
     final value = element.attributes[kAttributeDir];
     return value != null ? {kCssDirection: value} : const {};
@@ -1187,6 +1233,22 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     final value = element.attributes[kAttributeAlign];
 
     if (value == kCssTextAlignCenter) {
+      // https://html.spec.whatwg.org/multipage/rendering.html#tables-2
+      switch (element.localName) {
+        case kTagTable:
+          return const {
+            '$kCssMargin$kSuffixInlineStart': kCssLengthAuto,
+            '$kCssMargin$kSuffixInlineEnd': kCssLengthAuto,
+          };
+        case kTagTableHeaderGroup:
+        case kTagTableRowGroup:
+        case kTagTableFooterGroup:
+        case kTagTableRow:
+        case kTagTableCell:
+        case kTagTableHeaderCell:
+          return const {kCssTextAlign: kCssTextAlignWebkitCenter};
+      }
+
       // `align=center` works more like `CENTER` tag, not `text-align: center`
       return _tagCenter(element);
     }
@@ -1202,6 +1264,22 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
   static StylesMap _cssVerticalAlignMiddle(dom.Element _) =>
       {kCssVerticalAlign: kCssVerticalAlignMiddle};
+
+  static StylesMap _cssWidthFromAttribute(dom.Element element) {
+    final value = element.attributes[kAttributeWidth];
+    final match = value != null ? _dimensionRegExp.firstMatch(value) : null;
+    if (match == null) {
+      return const {};
+    }
+
+    final fraction = match[2] ?? '';
+    final number = fraction.isEmpty ? match[1]! : '${match[1]}.$fraction';
+    if (double.parse(number) == 0) {
+      return const {};
+    }
+
+    return {kCssWidth: '$number${match[3] ?? 'px'}'};
+  }
 
   static StylesMap _tagAcronym(dom.Element _) => {
         kCssTextDecorationLine: kCssTextDecorationUnderline,
