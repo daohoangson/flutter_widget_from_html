@@ -110,6 +110,16 @@ void main() {
       expect(explained, equals('[CssBlock:child=[RichText:(:Foo)]]'));
     });
 
+    testWidgets('skips uppercase INSET', (WidgetTester tester) async {
+      const html =
+          '<div style="box-shadow: INSET 1px 1px red, 2px 2px blue">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals('[Container:boxShadow=[#FF0000FF 2.0,2.0 0.0 0.0],$foo]'),
+      );
+    });
+
     testWidgets('renders none', (WidgetTester tester) async {
       const html = '<div style="box-shadow: none">Foo</div>';
       final explained = await explain(tester, html);
@@ -119,6 +129,13 @@ void main() {
     testWidgets('overwrites with none', (WidgetTester tester) async {
       const html =
           '<div style="box-shadow: 1px 1px red; box-shadow: none">Foo</div>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[CssBlock:child=[RichText:(:Foo)]]'));
+    });
+
+    testWidgets('overwrites with uppercase NONE', (WidgetTester tester) async {
+      const html =
+          '<div style="box-shadow: 1px 1px red; box-shadow: NONE">Foo</div>';
       final explained = await explain(tester, html);
       expect(explained, equals('[CssBlock:child=[RichText:(:Foo)]]'));
     });

@@ -57,7 +57,7 @@ class StyleBoxShadow {
 
   static List<_CssBoxShadow>? _tryParseShadows(css.Declaration style) {
     final values = style.values;
-    if (values.length == 1 && style.term == kCssBoxShadowNone) {
+    if (values.length == 1 && style.term?.toLowerCase() == kCssBoxShadowNone) {
       return const [];
     }
     if (values.isEmpty || values.last is css.OperatorComma) {
@@ -89,7 +89,7 @@ class StyleBoxShadow {
 
     for (final (i, expression) in expressions.indexed) {
       if (expression is css.LiteralTerm &&
-          expression.valueAsString == kCssBoxShadowInset) {
+          expression.valueAsString.toLowerCase() == kCssBoxShadowInset) {
         if (inset) {
           return null;
         }
