@@ -849,6 +849,21 @@ void main() {
       });
     });
 
+    testWidgets('renders functions in uppercase', (tester) async {
+      const html = '<span style="color: RGB(255, 0, 0)">a</span>'
+          '<span style="color: RGBA(0, 0, 0, 0.5)">b</span>'
+          '<span style="color: HSL(120, 100%, 50%)">c</span>'
+          '<span style="color: HSLA(0, 0%, 0%, 0.5)">d</span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[RichText:(:(#FFFF0000:a)(#80000000:b)'
+          '(#FF00FF00:c)(#80000000:d))]',
+        ),
+      );
+    });
+
     testWidgets('ignores currentcolor', (WidgetTester tester) async {
       const html = '<span style="color: currentcolor">Foo</span>';
       final explained = await explain(tester, html);
