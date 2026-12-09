@@ -88,6 +88,16 @@ class InheritedProperties {
     return style;
   }
 
+  /// Gets property of type [T] if it was set by this set, not by its [parent].
+  T? _getOwn<T>() {
+    final value = _get<T>(values);
+    final scopedParent = parent;
+    return scopedParent != null &&
+            identical(value, _get<T>(scopedParent.values))
+        ? null
+        : value;
+  }
+
   static T? _get<T>(Iterable<dynamic> values) {
     for (final value in values.whereType<T>()) {
       return value;
