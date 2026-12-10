@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
@@ -703,21 +704,44 @@ Future<void> main() async {
       for (final rows in ['$cells$span', '$span$cells']) {
         await explain(tester, '<p>B B</p>$table$rows</table>');
         final labels = helper.findText('B B');
+        final cellLabel = find.descendant(
+          of: find.byType(HtmlTable),
+          matching: labels,
+        );
+        expect(labels, findsNWidgets(2));
+        expect(cellLabel, findsOneWidget);
+        final cellElement = cellLabel.evaluate().single;
+        final standaloneLabel = find.byWidget(
+          labels.evaluate().singleWhere((label) => label != cellElement).widget,
+        );
         expect(
-          tester.getSize(labels.last).height,
-          equals(tester.getSize(labels.first).height),
+          tester.getSize(cellLabel).height,
+          equals(tester.getSize(standaloneLabel).height),
         );
       }
     });
 
     testWidgets('leaves room for a sibling of a 100% cell', (tester) async {
       tester.setWindowSize(const Size(300, 300));
+      const label = 'Labels';
       const html = '<table cellspacing="0"><tr><td width="100%">X</td>'
-          '<td>Labels</td></tr></table>';
+          '<td>$label</td></tr></table>';
       await explain(tester, html);
 
       final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
       expect(scrollable.position.maxScrollExtent, isZero);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        helper.findText(label),
+      );
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: label.length),
+      );
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      expect(boxes, isNotEmpty);
+      for (final box in boxes) {
+        final bounds = box.toRect().shift(paragraph.localToGlobal(Offset.zero));
+        expect(viewport.intersect(bounds), equals(bounds));
+      }
     });
 
     testWidgets('limits column width by the cell max-width', (tester) async {
@@ -728,7 +752,7 @@ Future<void> main() async {
 
       final x = tester.getTopLeft(helper.findText('X')).dx;
       final y = tester.getTopLeft(helper.findText('Y')).dx;
-      expect(y - x, lessThanOrEqualTo(20));
+      expect(y - x, equals(20));
     });
 
     testWidgets('lays out a flex cell after resizing the table',
@@ -737,15 +761,22 @@ Future<void> main() async {
           '<div style="display:flex"><span>Order</span><span>123</span></div>'
           '</td><td width="180">B</td></tr></table>';
       const child = HtmlWidget(html, textStyle: TextStyle(fontSize: 10));
+      final order = find.textContaining('Order', findRichText: true);
+      final flexCell = find.ancestor(
+        of: order,
+        matching: find.byType(HtmlTableCell),
+      );
+      final cellWidths = <double>[];
 
       for (final width in [200.0, 225.0]) {
         await tester.pumpWidget(MaterialApp(
           home: Center(child: SizedBox(width: width, child: child)),
         ));
         expect(tester.takeException(), isNull);
-        expect(
-            find.textContaining('Order', findRichText: true), findsOneWidget);
+        expect(order, findsOneWidget);
+        cellWidths.add(tester.getSize(flexCell).width);
       }
+      expect(cellWidths.last, greaterThan(cellWidths.first));
     });
   });
 
