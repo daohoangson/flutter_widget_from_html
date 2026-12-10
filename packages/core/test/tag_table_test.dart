@@ -734,7 +734,7 @@ Future<void> main() async {
         helper.findText(label),
       );
       final boxes = paragraph.getBoxesForSelection(
-        TextSelection(baseOffset: 0, extentOffset: label.length),
+        const TextSelection(baseOffset: 0, extentOffset: label.length),
       );
       final viewport = tester.getRect(find.byType(SingleChildScrollView));
       expect(boxes, isNotEmpty);
@@ -761,22 +761,26 @@ Future<void> main() async {
           '<div style="display:flex"><span>Order</span><span>123</span></div>'
           '</td><td width="180">B</td></tr></table>';
       const child = HtmlWidget(html, textStyle: TextStyle(fontSize: 10));
-      final order = find.textContaining('Order', findRichText: true);
-      final flexCell = find.ancestor(
-        of: order,
-        matching: find.byType(HtmlTableCell),
-      );
-      final cellWidths = <double>[];
+      final flex = find.byType(HtmlFlex);
+      final flexWidths = <double>[];
 
       for (final width in [200.0, 225.0]) {
         await tester.pumpWidget(MaterialApp(
           home: Center(child: SizedBox(width: width, child: child)),
         ));
         expect(tester.takeException(), isNull);
-        expect(order, findsOneWidget);
-        cellWidths.add(tester.getSize(flexCell).width);
+        for (final label in ['Order', '123']) {
+          expect(
+            find.descendant(
+              of: flex,
+              matching: find.textContaining(label, findRichText: true),
+            ),
+            findsOneWidget,
+          );
+        }
+        flexWidths.add(tester.getSize(flex).width);
       }
-      expect(cellWidths.last, greaterThan(cellWidths.first));
+      expect(flexWidths.last, greaterThan(flexWidths.first));
     });
   });
 
