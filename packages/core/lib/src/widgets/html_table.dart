@@ -129,6 +129,8 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   final int rowStart;
 
   /// The cell width.
+  ///
+  /// In a table with a width, it sets the width of its column.
   final CssSizingValue? width;
 
   final bool _isCaption;
@@ -224,28 +226,10 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   Type get debugTypicalAncestorWidgetClass => HtmlTable;
 }
 
-// Runs as in release mode: in debug, a descendant without dry layout support
-// (e.g. `RenderImage` baseline) throws midway and leaves the subtree unusable.
-double _getMinIntrinsicWidth(RenderBox box) {
-  var wasCheckingIntrinsics = false;
-  assert(() {
-    wasCheckingIntrinsics = RenderObject.debugCheckingIntrinsics;
-    RenderObject.debugCheckingIntrinsics = true;
-    return true;
-  }());
-
-  try {
-    return box.getMinIntrinsicWidth(double.infinity);
-  } finally {
-    assert(() {
-      RenderObject.debugCheckingIntrinsics = wasCheckingIntrinsics;
-      return true;
-    }());
-  }
-}
-
 extension on Iterable<double> {
   double get sum => isEmpty ? 0.0 : reduce(_sum);
+
+  Iterable<double> get zeros => where((v) => v.isZero);
 
   static double _sum(double value, double element) => value + element;
 }
@@ -261,29 +245,25 @@ extension on List<double> {
   void setMaxColumnWidths(
     _TableRenderObject tro,
     _TableCellData data,
-    double calculatedWidth, {
-    List<bool>? isAuto,
-  }) {
-    final start = data.columnStart;
-    final end = start + data.columnSpan;
+    double calculatedWidth,
+  ) {
+    final columnWidth = calculatedWidth.isNaN
+        ? double.nan
+        : ((calculatedWidth - tro._calculateColumnGaps(data)) /
+            data.columnSpan);
+    for (var c = 0; c < data.columnSpan; c++) {
+      final column = data.columnStart + c;
 
-    if (calculatedWidth.isNaN) {
-      for (var column = start; column < end; column++) {
+      if (columnWidth.isNaN) {
         if (this[column].isZero) {
-          this[column] = double.nan;
+          this[column] = columnWidth;
         }
+      } else {
+        // make sure each column has enough width for the child
+        // oversimplified: the colspan splits its columns evenly
+        this[column] = max(this[column], columnWidth);
       }
-      return;
     }
-
-    // make sure the columns have enough width for the child
-    // a colspan only adds what its columns are missing
-    final columnWidths = _TableRenderLayouter.expandValues(
-      getRange(start, end).toList(growable: false),
-      isAuto: isAuto?.getRange(start, end),
-      required: calculatedWidth - tro._calculateColumnGaps(data),
-    );
-    setRange(start, end, columnWidths);
   }
 
   double sumRange(_TableCellData data) =>
@@ -405,12 +385,17 @@ class _TableRenderLayouter {
     final cells = step1.cells;
     final naiveColumnWidths = List.filled(step1.columnCount, .0);
 
-    final tableWidth =
-        step1.requiredWidth ?? step1.availableWidth ?? double.infinity;
-    for (final data in cells) {
-      final cellWidth = data.width?.clamp(0, tableWidth);
-      if (cellWidth != null && cellWidth.isFinite) {
-        naiveColumnWidths.setMaxColumnWidths(tro, data, cellWidth);
+    final requiredWidth = step1.requiredWidth;
+    if (requiredWidth != null && step1.columnCount > 0) {
+      final cellWidths = step2CellColumnWidths(step1, requiredWidth);
+      if (cellWidths != null) {
+        naiveColumnWidths.setAll(0, cellWidths);
+      } else {
+        final cellMinWidth = requiredWidth / step1.columnCount;
+        for (var i = 0; i < cells.length; i++) {
+          final data = cells[i];
+          naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
+        }
       }
     }
 
@@ -420,6 +405,45 @@ class _TableRenderLayouter {
           .map<double?>((v) => !v.isZero ? v : null)
           .toList(growable: false),
     );
+  }
+
+  /// Returns the column widths set by cell widths, `null` to split evenly.
+  List<double>? step2CellColumnWidths(
+    _TableDataStep1 step1,
+    double requiredWidth,
+  ) {
+    if (requiredWidth.isZero) {
+      return null;
+    }
+
+    final widths = List.filled(step1.columnCount, .0);
+    for (final data in step1.cells) {
+      if (data.columnSpan == 1) {
+        final width = data.width?.clamp(0, requiredWidth);
+        if (width != null) {
+          widths[data.columnStart] = max(widths[data.columnStart], width);
+        }
+      }
+    }
+
+    final widthsSum = widths.sum;
+    if (widthsSum.isZero) {
+      return null;
+    }
+
+    final autoCount = widths.where((w) => w.isZero).length;
+    if (autoCount == 0) {
+      return widths
+          .map((w) => w * requiredWidth / widthsSum)
+          .toList(growable: false);
+    }
+
+    final autoWidth = (requiredWidth - widthsSum) / autoCount;
+    if (autoWidth.isZero) {
+      return null;
+    }
+
+    return widths.map((w) => w.isZero ? autoWidth : w).toList(growable: false);
   }
 
   _TableDataStep3 step3MinIntrinsicWidth(_TableDataStep2 step2) {
@@ -432,29 +456,24 @@ class _TableRenderLayouter {
     final childMinWidths = List<double?>.filled(children.length, null);
     final maxColumnWidths =
         step2.naiveColumnWidths.map((v) => v ?? .0).toList();
-    final naiveFits =
-        availableWidth == null || maxColumnWidths.sum <= availableWidth;
-    // keep naive values unless they overflow together (e.g. 600px email layout)
-    final minColumnWidths =
-        naiveFits ? [...maxColumnWidths] : List.filled(step1.columnCount, .0);
+    final minColumnWidths = List.filled(step1.columnCount, .0);
 
     // the current algorithm prioritizes naive value, then layouter value as column width
     // it only considers min value when the columns don't fit
     var columnWidths = maxColumnWidths;
-    final isAuto = step2.isAuto;
-    // single column cells go first, a colspan then fills what is missing
-    final indices = [
-      for (var i = 0; i < cells.length; i++)
-        if (cells[i].columnSpan == 1) i,
-      for (var i = 0; i < cells.length; i++)
-        if (cells[i].columnSpan > 1) i,
-    ];
+    if (columnWidths.zeros.isEmpty &&
+        (availableWidth == null || columnWidths.sum <= availableWidth)) {
+      return _TableDataStep3(
+        step2,
+        columnWidths: columnWidths,
+      );
+    }
 
     var shouldLoop = true;
     while (shouldLoop) {
       shouldLoop = false;
 
-      for (final i in indices) {
+      for (var i = 0; i < children.length; i++) {
         final child = children[i];
         final data = cells[i];
 
@@ -463,12 +482,7 @@ class _TableRenderLayouter {
           // layout cells for the initial width
           final layoutSize = layouter(child, constraints);
           cellSizes[i] = layoutSize;
-          maxColumnWidths.setMaxColumnWidths(
-            tro,
-            data,
-            layoutSize.width,
-            isAuto: isAuto,
-          );
+          maxColumnWidths.setMaxColumnWidths(tro, data, layoutSize.width);
           logger.fine('[3] Got child#$i $layoutSize@$constraints');
           shouldLoop = true;
         }
@@ -495,12 +509,7 @@ class _TableRenderLayouter {
           }
           if (childMinWidth != null) {
             childMinWidths[i] = childMinWidth;
-            minColumnWidths.setMaxColumnWidths(
-              tro,
-              data,
-              childMinWidth,
-              isAuto: isAuto,
-            );
+            minColumnWidths.setMaxColumnWidths(tro, data, childMinWidth);
             shouldLoop = true;
           }
         }
@@ -511,23 +520,6 @@ class _TableRenderLayouter {
           available: availableWidth,
           maxValues: maxColumnWidths,
           minValues: minColumnWidths,
-        );
-      }
-    }
-
-    final requiredWidth = step1.requiredWidth;
-    if (requiredWidth != null) {
-      // a table with a width fills it but never overflows, even with a long word
-      columnWidths = expandValues(
-        columnWidths,
-        isAuto: isAuto,
-        required: requiredWidth,
-      );
-      if (availableWidth != null) {
-        columnWidths = shrinkValues(
-          columnWidths,
-          isAuto: isAuto,
-          available: availableWidth,
         );
       }
     }
@@ -573,7 +565,7 @@ class _TableRenderLayouter {
 
     // table is too crowded
     // get min width to avoid breaking line in the middle of a word
-    return _getMinIntrinsicWidth(child);
+    return child.getMinIntrinsicWidth(double.infinity);
   }
 
   _TableDataStep4 step4ChildSizesAndRowHeights(_TableDataStep3 step3) {
@@ -684,65 +676,6 @@ class _TableRenderLayouter {
     );
   }
 
-  static List<double> expandValues(
-    List<double> values, {
-    Iterable<bool>? isAuto,
-    required double required,
-  }) {
-    final extra = required - values.sum;
-    if (extra.isZero) {
-      return values;
-    }
-
-    // like browsers, columns without a width take the extra width first
-    final autoIndices = [
-      for (final (i, auto) in (isAuto ?? const <bool>[]).indexed)
-        if (auto) i,
-    ];
-    final indices = autoIndices.isNotEmpty
-        ? autoIndices
-        : List.generate(values.length, (i) => i);
-    final indicesSum = indices.map((i) => values[i]).sum;
-
-    final result = [...values];
-    for (final i in indices) {
-      result[i] += indicesSum.isZero
-          ? extra / indices.length
-          : extra * values[i] / indicesSum;
-    }
-    return result;
-  }
-
-  static List<double> shrinkValues(
-    List<double> values, {
-    required Iterable<bool> isAuto,
-    required double available,
-  }) {
-    final sum = values.sum;
-    final excess = sum - available;
-    if (excess.isZero) {
-      return values;
-    }
-
-    // columns with a width give way first (e.g. email gutters), then words break
-    for (final shrinkAuto in const [false, true]) {
-      final indices = [
-        for (final (i, auto) in isAuto.indexed)
-          if (auto == shrinkAuto) i,
-      ];
-      final indicesSum = indices.map((i) => values[i]).sum;
-      if (indicesSum > excess) {
-        final result = [...values];
-        for (final i in indices) {
-          result[i] -= excess * values[i] / indicesSum;
-        }
-        return result;
-      }
-    }
-
-    return values.map((v) => v * available / sum).toList(growable: false);
-  }
-
   static List<double> redistributeValues({
     required double available,
     required List<double> maxValues,
@@ -821,9 +754,6 @@ class _TableDataStep2 {
     this.step1, {
     required this.naiveColumnWidths,
   });
-
-  List<bool> get isAuto =>
-      naiveColumnWidths.map((v) => v == null).toList(growable: false);
 }
 
 @immutable

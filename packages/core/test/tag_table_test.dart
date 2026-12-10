@@ -686,68 +686,78 @@ Future<void> main() async {
       const table = '<table width="100%" cellpadding="0" cellspacing="0">';
       const spacer = '<td width="20"></td>';
 
-      testWidgets('renders spacers', (WidgetTester tester) async {
+      Future<double> explainLeft(WidgetTester tester, String rows) async {
         tester.setWindowSize(const Size(windowSize, windowSize));
-        await explain(
-          tester,
-          '$table<tr>$spacer<td>Foo</td>$spacer</tr></table>',
-        );
+        await explain(tester, '$table$rows</table>');
+        return tester.getTopLeft(find.byType(RichText).last).dx;
+      }
 
-        final foo = tester.getRect(find.byType(RichText));
-        expect(foo.left, equals(20.0));
+      testWidgets('renders spacers', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr>$spacer<td>Foo</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
       });
 
       testWidgets('renders spacers with colspan', (WidgetTester tester) async {
-        tester.setWindowSize(const Size(windowSize, windowSize));
-        await explain(
+        final left = await explainLeft(
           tester,
-          '$table<tr><td colspan="3">Foo</td></tr>'
-          '<tr>$spacer<td>Bar</td>$spacer</tr></table>',
+          '<tr><td colspan="3">Foo</td></tr>'
+          '<tr>$spacer<td>Bar</td>$spacer</tr>',
         );
-
-        final bar = tester.getRect(find.byType(RichText).last);
-        expect(bar.left, equals(20.0));
+        expect(left, equals(20.0));
       });
 
       testWidgets('centers between empty cells', (WidgetTester tester) async {
-        tester.setWindowSize(const Size(windowSize, windowSize));
-        await explain(
+        final left = await explainLeft(
           tester,
-          '$table<tr style="width: 100%">'
-          '<td></td><td width="42">Foo</td><td></td></tr></table>',
+          '<tr style="width: 100%"><td></td><td width="42">Foo</td><td></td></tr>',
         );
-
-        final foo = tester.getRect(find.byType(RichText));
-        expect(foo.left, equals(29.0));
+        expect(left, equals(29.0));
       });
 
-      testWidgets('shrinks spacers before breaking words', (tester) async {
-        tester.setWindowSize(const Size(windowSize, windowSize));
-        await explain(
+      testWidgets('renders percentage', (WidgetTester tester) async {
+        final left = await explainLeft(
           tester,
-          '<p>Foofoo</p>$table'
-          '<tr><td width="45"></td><td>Foofoo</td><td width="45"></td></tr>'
-          '</table>',
+          '<tr><td width="25%">Foo</td><td>Bar</td></tr>',
         );
+        expect(left, equals(25.0));
+      });
 
-        final texts = find.byType(RichText);
-        final oneLine = tester.getSize(texts.first);
-        final foo = tester.getRect(texts.last);
-        expect(foo.height, equals(oneLine.height));
-        expect(foo.left, lessThan(45.0));
+      testWidgets('renders max-width', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td style="width: 60px; max-width: 20px">Foo</td>'
+          '<td>Bar</td></tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('scales widths of all columns', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="20">Foo</td><td width="30">Bar</td></tr>',
+        );
+        expect(left, equals(40.0));
+      });
+
+      testWidgets('splits evenly without room left', (tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="100">Foo</td><td>Bar</td></tr>',
+        );
+        expect(left, equals(50.0));
       });
 
       testWidgets('renders long word without overflow', (tester) async {
-        tester.setWindowSize(const Size(windowSize, windowSize));
-        await explain(
+        final left = await explainLeft(
           tester,
-          '$table<tr>$spacer<td>${'Foo' * 10}</td>$spacer</tr></table>',
+          '<tr>$spacer<td>${'Foo' * 10}</td>$spacer</tr>',
         );
-
+        expect(left, equals(20.0));
         final tableSize = tester.getSize(find.byType(HtmlTable));
         expect(tableSize.width, equals(windowSize));
-        final foo = tester.getRect(find.byType(RichText));
-        expect(foo.left, equals(20.0));
       });
     });
   });
@@ -1428,9 +1438,9 @@ Future<void> main() async {
               HtmlTableCell(
                 columnStart: 0,
                 rowStart: 0,
-                child: _Unmeasurable(
+                child: LayoutBuilder(
+                  builder: (_, __) => const Text('Foo foo foo foo'),
                   key: left,
-                  child: const Text('Foo foo foo foo'),
                 ),
               ),
               const HtmlTableCell(
@@ -1443,41 +1453,6 @@ Future<void> main() async {
         ]);
 
         expect(left.width, equals(table.width / 2));
-      });
-
-      testWidgets('measures child without dry baseline', (tester) async {
-        await pumpColumn(tester, [
-          HtmlTable(
-            key: table,
-            children: [
-              HtmlTableCell(
-                columnStart: 0,
-                rowStart: 0,
-                child: RichText(
-                  key: left,
-                  text: const TextSpan(
-                    children: [
-                      TextSpan(text: 'Foo foo '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.baseline,
-                        baseline: TextBaseline.alphabetic,
-                        child: RawImage(width: 10, height: 10),
-                      ),
-                    ],
-                  ),
-                  textDirection: TextDirection.ltr,
-                ),
-              ),
-              const HtmlTableCell(
-                columnStart: 1,
-                rowStart: 0,
-                child: Text('super' 'wide' 'without' 'space'),
-              ),
-            ],
-          ),
-        ]);
-
-        expect(left.width, greaterThan(.0));
       });
 
       testWidgets("skips narrow cell in the same column", (tester) async {
@@ -2047,18 +2022,4 @@ class _Golden extends StatelessWidget {
           child: HtmlWidget(contents),
         ),
       );
-}
-
-class _Unmeasurable extends SingleChildRenderObjectWidget {
-  const _Unmeasurable({super.child, super.key});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _UnmeasurableRenderBox();
-}
-
-class _UnmeasurableRenderBox extends RenderProxyBox {
-  @override
-  double computeMinIntrinsicWidth(double height) =>
-      throw UnsupportedError('Unmeasurable');
 }

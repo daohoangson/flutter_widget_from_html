@@ -191,7 +191,6 @@ class TagTable {
         final cssBorder = cssBorderParsed.inherit
             ? tryParseBorder(tableTree).copyFrom(cssBorderParsed)
             : cssBorderParsed;
-        final cssWidth = cellTree.sizingInput?.preferredWidth;
 
         data.builders.add((context) {
           Widget? child = cell.child;
@@ -216,14 +215,31 @@ class TagTable {
             columnStart: columnStart,
             rowSpan: rowSpan,
             rowStart: rowStart,
-            width: cssWidth == StyleSizing.k100percent
-                ? null
-                : cssWidth?.getSizing(resolved),
+            width: _cellWidth(cellTree, resolved),
             child: child,
           );
         });
       }
     }
+  }
+
+  static CssSizingValue? _cellWidth(
+    BuildTree cellTree,
+    InheritedProperties resolved,
+  ) {
+    final input = cellTree.sizingInput;
+    final width = input?.preferredWidth;
+    if (width == null || width == StyleSizing.k100percent) {
+      return null;
+    }
+
+    final value = width.getValue(resolved);
+    final maxValue = input?.maxWidth?.getValue(resolved);
+    if (value != null && maxValue != null && maxValue < value) {
+      return CssSizingValue.value(maxValue);
+    }
+
+    return width.getSizing(resolved);
   }
 
   static StylesMap _borderDefaultStyles(dom.Element element) {
