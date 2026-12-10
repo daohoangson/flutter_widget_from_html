@@ -117,9 +117,9 @@ jobs:
         run: |
           set -e
 
-          # https://github.com/leancodepl/patrol/blob/1e24994/.github/workflows/test-ios-device.yaml#L24
-          export IOS_DEVICE_MODEL=iphone14pro
-          export IOS_DEVICE_VERSION=16.6
+          # https://github.com/leancodepl/patrol/blob/7e0d175f2373801b9546c4b309539da5b9d30050/.github/workflows/test-ios-device.yaml#L26-L27
+          export IOS_DEVICE_MODEL=iphone16pro
+          export IOS_DEVICE_VERSION=18.3
 
           cd demo_app/build/ios_integ/Build/Products
           zip -r ios_tests.zip Release-iphoneos/*.app *.xctestrun
