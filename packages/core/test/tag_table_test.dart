@@ -682,6 +682,73 @@ Future<void> main() async {
     });
   });
 
+  group('table layout regressions', () {
+    testWidgets('allows spacing to exceed the specified width', (tester) async {
+      const html = '<table width="100" cellspacing="40">'
+          '<tr><td>A</td><td>B</td></tr></table>';
+      await explain(tester, html);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(HtmlTable)).width, greaterThan(120));
+    });
+
+    testWidgets('keeps a label on one line in either row order',
+        (tester) async {
+      tester.setWindowSize(const Size(240, 240));
+      const table = '<table width="100%" cellpadding="0" cellspacing="0">';
+      const cells = '<tr><td width="110">A</td><td>B B</td><td>C</td></tr>';
+      const span = '<tr><td colspan="2" width="160">Heading</td>'
+          '<td width="80">C</td></tr>';
+
+      for (final rows in ['$cells$span', '$span$cells']) {
+        await explain(tester, '<p>B B</p>$table$rows</table>');
+        final labels = helper.findText('B B');
+        expect(
+          tester.getSize(labels.last).height,
+          equals(tester.getSize(labels.first).height),
+        );
+      }
+    });
+
+    testWidgets('leaves room for a sibling of a 100% cell', (tester) async {
+      tester.setWindowSize(const Size(300, 300));
+      const html = '<table cellspacing="0"><tr><td width="100%">X</td>'
+          '<td>Labels</td></tr></table>';
+      await explain(tester, html);
+
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scrollable.position.maxScrollExtent, isZero);
+    });
+
+    testWidgets('limits column width by the cell max-width', (tester) async {
+      const html = '<table cellspacing="0" cellpadding="0"><tr>'
+          '<td style="width:220px;max-width:20px">X</td>'
+          '<td>Y</td></tr></table>';
+      await explain(tester, html);
+
+      final x = tester.getTopLeft(helper.findText('X')).dx;
+      final y = tester.getTopLeft(helper.findText('Y')).dx;
+      expect(y - x, lessThanOrEqualTo(20));
+    });
+
+    testWidgets('lays out a flex cell after resizing the table',
+        (tester) async {
+      const html = '<table width="100%"><tr><td>'
+          '<div style="display:flex"><span>Order</span><span>123</span></div>'
+          '</td><td width="180">B</td></tr></table>';
+      const child = HtmlWidget(html, textStyle: TextStyle(fontSize: 10));
+
+      for (final width in [200.0, 225.0]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Center(child: SizedBox(width: width, child: child)),
+        ));
+        expect(tester.takeException(), isNull);
+        expect(
+            find.textContaining('Order', findRichText: true), findsOneWidget);
+      }
+    });
+  });
+
   group('valign', () {
     testWidgets('renders without align', (WidgetTester tester) async {
       const html = '<table><tr><td>Foo</td></tr></table>';
