@@ -1,3 +1,7 @@
+## 0.16.4
+
+- Add support for flutter_widget_from_html_core@0.18.0 (#1632)
+
 ## 0.16.4-beta.1
 
 - Add support for flutter_widget_from_html_core@0.18.0-beta.1 (#1632)
