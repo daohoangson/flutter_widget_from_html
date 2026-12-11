@@ -226,6 +226,42 @@ void main() {
       );
     });
 
+    testWidgets('reuses the image provider across widgets', (tester) async {
+      Future<ImageProvider> pumpImage(Key key) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HtmlWidget(
+              '<img src="${helper.kDataUri}" />',
+              key: key,
+            ),
+          ),
+        );
+        return tester.widget<Image>(find.byType(Image)).image;
+      }
+
+      final first = await pumpImage(const ValueKey(1));
+      final second = await pumpImage(const ValueKey(2));
+      expect(second, same(first));
+    });
+
+    test('does not keep a data uri over the size limit', () {
+      final wf = WidgetFactory();
+      final huge = 'data:image/svg+xml;utf8,${'a' * (4 * 1024 * 1024)}';
+      final first = wf.imageProviderFromDataUri(huge);
+      expect(first, isNotNull);
+      expect(wf.imageProviderFromDataUri(huge), isNot(same(first)));
+    });
+
+    test('evicts the least recently used data uri', () {
+      final wf = WidgetFactory();
+      final first = wf.imageProviderFromDataUri(helper.kDataUri);
+      final filler = 'a' * (1024 * 1024);
+      for (var i = 0; i < 4; i++) {
+        wf.imageProviderFromDataUri('data:image/svg+xml;utf8,$i$filler');
+      }
+      expect(wf.imageProviderFromDataUri(helper.kDataUri), isNot(same(first)));
+    });
+
     testWidgets('renders bad data uri', (WidgetTester tester) async {
       const html = '<img src="data:image/xxx" />';
       final explained = await explain(tester, html);

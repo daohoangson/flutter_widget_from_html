@@ -30,6 +30,11 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   /// Defaults to `false`, resulting in a Material progress indicator.
   static bool debugDeterministicLoadingWidget = false;
 
+  // Least recently used first; bounded by the total length of the data URIs.
+  static final _dataUriImages = <String, MemoryImage>{};
+  static const _dataUriImagesMaxLength = 4 * 1024 * 1024;
+  static var _dataUriImagesLength = 0;
+
   final _recognizersNeedDisposing = <GestureRecognizer>[];
 
   BuildOp? _styleBackground;
@@ -568,13 +573,33 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   }
 
   /// Returns a [MemoryImage].
+  ///
+  /// Recently used providers are reused: [MemoryImage] compares its bytes by
+  /// identity, so a new instance per build would miss the image cache.
   ImageProvider? imageProviderFromDataUri(String dataUri) {
+    final cached = _dataUriImages.remove(dataUri);
+    if (cached != null) {
+      _dataUriImages[dataUri] = cached;
+      return cached;
+    }
+
     final bytes = bytesFromDataUri(dataUri);
     if (bytes == null) {
       return null;
     }
 
-    return MemoryImage(bytes);
+    final provider = MemoryImage(bytes);
+    if (dataUri.length <= _dataUriImagesMaxLength) {
+      _dataUriImages[dataUri] = provider;
+      _dataUriImagesLength += dataUri.length;
+      while (_dataUriImagesLength > _dataUriImagesMaxLength) {
+        final oldest = _dataUriImages.keys.first;
+        _dataUriImages.remove(oldest);
+        _dataUriImagesLength -= oldest.length;
+      }
+    }
+
+    return provider;
   }
 
   /// Returns a [FileImage].
