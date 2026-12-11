@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   build:
+    env:
+      # Forks don't have access to the deployment secrets, skip those steps.
+      HAS_APPETIZE_TOKEN: ${{ secrets.APPETIZE_API_TOKEN != '' }}
+      HAS_VERCEL_TOKEN: ${{ secrets.ZEIT_TOKEN != '' }}
     defaults:
       run:
         working-directory: demo_app
@@ -34,6 +38,7 @@ jobs:
 
       - run: flutter build apk --debug
       - name: Upload debug APK
+        if: env.HAS_APPETIZE_TOKEN == 'true'
         id: appetize
         run: |
           set -e
@@ -63,6 +68,7 @@ jobs:
         run: cp -R build/app/outputs/apk/release build/web/apks
 
       - name: Deploy via Vercel
+        if: env.HAS_VERCEL_TOKEN == 'true'
         # https://github.com/vercel/vercel/discussions/4468
         id: now
         env:
