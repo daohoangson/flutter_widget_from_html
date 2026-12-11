@@ -128,6 +128,11 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   /// The row index this cell should start.
   final int rowStart;
 
+  /// The cell width.
+  ///
+  /// In a table with a width, it sets the width of its column.
+  final CssSizingValue? width;
+
   final bool _isCaption;
 
   /// Creates a TD (table cell) widget.
@@ -139,6 +144,7 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
     Key? key,
     int rowSpan,
     required int rowStart,
+    CssSizingValue? width,
   }) = HtmlTableCell._;
 
   const HtmlTableCell._({
@@ -150,6 +156,7 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
     super.key,
     this.rowSpan = 1,
     required this.rowStart,
+    this.width,
   })  : assert(columnSpan >= 1),
         assert(columnStart >= 0),
         assert(rowSpan >= 1),
@@ -191,6 +198,11 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
       needsLayout = true;
     }
 
+    if (data.width != width) {
+      data.width = width;
+      needsLayout = true;
+    }
+
     if (needsLayout) {
       final parent = renderObject.parent;
       if (parent is RenderObject) {
@@ -207,6 +219,7 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
     properties.add(IntProperty('columnStart', columnStart));
     properties.add(IntProperty('rowSpan', rowSpan, defaultValue: 1));
     properties.add(IntProperty('rowStart', rowStart));
+    properties.add(DiagnosticsProperty('width', width, defaultValue: null));
   }
 
   @override
@@ -264,6 +277,7 @@ class _TableCellData extends ContainerBoxParentData<RenderBox> {
   bool isCaption = false;
   int rowSpan = 1;
   int rowStart = 0;
+  CssSizingValue? width;
 
   double calculateHeight(_TableRenderObject tro, List<double> heights) {
     final gaps = tro._calculateRowGaps(this);
@@ -373,10 +387,15 @@ class _TableRenderLayouter {
 
     final requiredWidth = step1.requiredWidth;
     if (requiredWidth != null && step1.columnCount > 0) {
-      final cellMinWidth = requiredWidth / step1.columnCount;
-      for (var i = 0; i < cells.length; i++) {
-        final data = cells[i];
-        naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
+      final cellWidths = step2CellColumnWidths(step1, requiredWidth);
+      if (cellWidths != null) {
+        naiveColumnWidths.setAll(0, cellWidths);
+      } else {
+        final cellMinWidth = requiredWidth / step1.columnCount;
+        for (var i = 0; i < cells.length; i++) {
+          final data = cells[i];
+          naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
+        }
       }
     }
 
@@ -386,6 +405,45 @@ class _TableRenderLayouter {
           .map<double?>((v) => !v.isZero ? v : null)
           .toList(growable: false),
     );
+  }
+
+  /// Returns the column widths set by cell widths, `null` to split evenly.
+  List<double>? step2CellColumnWidths(
+    _TableDataStep1 step1,
+    double requiredWidth,
+  ) {
+    if (requiredWidth.isZero) {
+      return null;
+    }
+
+    final widths = List.filled(step1.columnCount, .0);
+    for (final data in step1.cells) {
+      if (data.columnSpan == 1) {
+        final width = data.width?.clamp(0, requiredWidth);
+        if (width != null) {
+          widths[data.columnStart] = max(widths[data.columnStart], width);
+        }
+      }
+    }
+
+    final widthsSum = widths.sum;
+    if (widthsSum.isZero) {
+      return null;
+    }
+
+    final autoCount = widths.where((w) => w.isZero).length;
+    if (autoCount == 0) {
+      return widths
+          .map((w) => w * requiredWidth / widthsSum)
+          .toList(growable: false);
+    }
+
+    final autoWidth = (requiredWidth - widthsSum) / autoCount;
+    if (autoWidth.isZero) {
+      return null;
+    }
+
+    return widths.map((w) => w.isZero ? autoWidth : w).toList(growable: false);
   }
 
   _TableDataStep3 step3MinIntrinsicWidth(_TableDataStep2 step2) {

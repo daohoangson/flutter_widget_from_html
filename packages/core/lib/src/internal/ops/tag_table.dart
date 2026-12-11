@@ -215,11 +215,31 @@ class TagTable {
             columnStart: columnStart,
             rowSpan: rowSpan,
             rowStart: rowStart,
+            width: _cellWidth(cellTree, resolved),
             child: child,
           );
         });
       }
     }
+  }
+
+  static CssSizingValue? _cellWidth(
+    BuildTree cellTree,
+    InheritedProperties resolved,
+  ) {
+    final input = cellTree.sizingInput;
+    final width = input?.preferredWidth;
+    if (width == null || width == StyleSizing.k100percent) {
+      return null;
+    }
+
+    final value = width.getValue(resolved);
+    final maxValue = input?.maxWidth?.getValue(resolved);
+    if (value != null && maxValue != null && maxValue < value) {
+      return CssSizingValue.value(maxValue);
+    }
+
+    return width.getSizing(resolved);
   }
 
   static StylesMap _borderDefaultStyles(dom.Element element) {
@@ -383,7 +403,10 @@ class _TagTableRow {
 
     for (final style in rowTree.styles) {
       // forward all row styles to its cells, this is quite dangerous...
-      cellTree.styles.add(style);
+      // except width, which browsers ignore on rows
+      if (style.property != kCssWidth) {
+        cellTree.styles.add(style);
+      }
     }
 
     _registerCellOp(cellTree);

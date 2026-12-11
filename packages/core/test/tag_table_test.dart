@@ -681,6 +681,85 @@ Future<void> main() async {
       expect(actual.width, equals(expected.width));
       expect(actual.left, equals(windowSize - actual.right));
     });
+
+    group('TD width inside TABLE width=100%', () {
+      const table = '<table width="100%" cellpadding="0" cellspacing="0">';
+      const spacer = '<td width="20"></td>';
+
+      Future<double> explainLeft(WidgetTester tester, String rows) async {
+        tester.setWindowSize(const Size(windowSize, windowSize));
+        await explain(tester, '$table$rows</table>');
+        return tester.getTopLeft(find.byType(RichText).last).dx;
+      }
+
+      testWidgets('renders spacers', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr>$spacer<td>Foo</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('renders spacers with colspan', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td colspan="3">Foo</td></tr>'
+          '<tr>$spacer<td>Bar</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('centers between empty cells', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr style="width: 100%"><td></td><td width="42">Foo</td><td></td></tr>',
+        );
+        expect(left, equals(29.0));
+      });
+
+      testWidgets('renders percentage', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="25%">Foo</td><td>Bar</td></tr>',
+        );
+        expect(left, equals(25.0));
+      });
+
+      testWidgets('renders max-width', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td style="width: 60px; max-width: 20px">Foo</td>'
+          '<td>Bar</td></tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('scales widths of all columns', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="20">Foo</td><td width="30">Bar</td></tr>',
+        );
+        expect(left, equals(40.0));
+      });
+
+      testWidgets('splits evenly without room left', (tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="100">Foo</td><td>Bar</td></tr>',
+        );
+        expect(left, equals(50.0));
+      });
+
+      testWidgets('renders long word without overflow', (tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr>$spacer<td>${'Foo' * 10}</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+        final tableSize = tester.getSize(find.byType(HtmlTable));
+        expect(tableSize.width, equals(windowSize));
+      });
+    });
   });
 
   group('table layout regressions', () {
