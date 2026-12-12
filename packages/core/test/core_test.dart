@@ -1488,16 +1488,41 @@ void main() {
       expect(explained, contains(value));
     });
 
+    testWidgets('#1243: leading whitespace follows its own span',
+        (tester) async {
+      const html = '<div><span style="white-space: pre-wrap">A</span>'
+          '<span>\n  B</span></div>';
+      await explain(tester, html);
+      expect(findText('A B'), findsOneWidget);
+    });
+
+    testWidgets('#1243: leading whitespace in pre-wrap is kept',
+        (tester) async {
+      const html = '<div><span>A</span>'
+          '<span style="white-space: pre-wrap">\n  B</span></div>';
+      await explain(tester, html);
+      expect(findText('A\n  B'), findsOneWidget);
+    });
+
+    testWidgets('#1243: trailing whitespace in pre-wrap is kept',
+        (tester) async {
+      const html =
+          '<div><span style="white-space: pre-wrap">A\n  </span>B</div>';
+      await explain(tester, html);
+      expect(findText('A\n  B'), findsOneWidget);
+    });
+
     testWidgets('#1243: pre-wrap allows wrapping inside PRE', (tester) async {
       const code = 'one two three four five six';
-      Future<Size> render(String style) async {
+      Future<Size> render(String style,
+          [String content = '<code>$code</code>']) async {
         await explain(
           tester,
           null,
           hw: SizedBox(
             width: 80,
             child: HtmlWidget(
-              '<pre$style><code>$code</code></pre>',
+              '<pre$style>$content</pre>',
               key: hwKey,
             ),
           ),
@@ -1509,6 +1534,13 @@ void main() {
       final wrapped = await render(' style="white-space: pre-wrap"');
       expect(wrapped.width, lessThanOrEqualTo(80));
       expect(wrapped.height, greaterThan(original.height));
+
+      final nested = await render(
+        ' style="white-space: pre-wrap"',
+        '<span style="white-space: pre">$code</span>',
+      );
+      expect(nested.height, original.height);
+      expect(nested.width, original.width);
     });
 
     testWidgets('renders normal', (tester) async {

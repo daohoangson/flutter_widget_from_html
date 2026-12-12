@@ -1127,6 +1127,11 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         if (whitespace != null) {
           tree.inherit(text_ops.whitespace, whitespace);
         }
+        if (term == kCssWhitespacePre &&
+            tree.element.localName != kTagPre &&
+            identical(tree.getStyle(kCssWhitespace), style)) {
+          _preservePreOverride(tree);
+        }
 
       case kCssTextShadow:
         textShadowApply(tree, style);
@@ -1146,6 +1151,29 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
     if (key.startsWith(kCssPadding)) {
       tree.register(_stylePadding ??= StylePadding(this).buildOp);
+    }
+  }
+
+  void _preservePreOverride(BuildTree tree) {
+    var parent = tree;
+    while (parent.hasParent) {
+      parent = parent.parent;
+      final whitespace = parent.getStyle(kCssWhitespace)?.term;
+      if (whitespace == kCssWhitespacePre) {
+        return; // An outer pre run already supplies horizontal scrolling.
+      }
+      if (parent.element.localName != kTagPre) {
+        continue;
+      }
+      if (whitespace == kCssWhitespacePreWrap) {
+        // Only the explicit pre run needs the scroll view that PRE skipped.
+        tree.register(BuildOp.inline(
+          debugLabel: kCssWhitespacePre,
+          onRenderInlineBlock: (tree, child) =>
+              buildHorizontalScrollView(tree, child) ?? child,
+        ));
+      }
+      break;
     }
   }
 
