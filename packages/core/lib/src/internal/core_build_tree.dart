@@ -441,7 +441,7 @@ class _LockableDeclarations extends LockableList<css.Declaration> {
     // one. The relative order of width and height determines the sizing axis.
     final important = {
       for (final s in local)
-        if (s.important) _propertyGroup(s.property),
+        if (s.important && _canOverride(s)) _propertyGroup(s.property),
     };
     bool lowerPriority(css.Declaration style) =>
         !style.important && important.contains(_propertyGroup(style.property));
@@ -452,6 +452,13 @@ class _LockableDeclarations extends LockableList<css.Declaration> {
       ...local.where((s) => !lowerPriority(s)),
     ];
   }
+
+  // An unsupported dimension is ignored by StyleSizing and must not move
+  // an earlier valid dimension ahead of the other axis.
+  static bool _canOverride(css.Declaration style) => switch (style.property) {
+        kCssWidth || kCssHeight => tryParseCssLength(style.value) != null,
+        _ => true,
+      };
 
   // Shorthands can override individual properties and vice versa.
   static String _propertyGroup(String property) {
