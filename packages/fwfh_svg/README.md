@@ -50,3 +50,17 @@ class MyWidgetFactory extends WidgetFactory with SvgFactory {
   bool get svgAllowDrawingOutsideViewBox => true;
 }
 ```
+
+### SVG URLs without a file extension
+
+By default, `SvgFactory` looks for `.svg` at the end of the URL path.
+If your CMS serves SVGs at known URLs without an extension, override
+`isSvgUrl`. Call `super.isSvgUrl` to keep the default behavior for other URLs.
+
+```dart
+class MyWidgetFactory extends WidgetFactory with SvgFactory {
+  @override
+  bool isSvgUrl(String url) =>
+      url == 'https://example.com/media/42' || super.isSvgUrl(url);
+}
+```

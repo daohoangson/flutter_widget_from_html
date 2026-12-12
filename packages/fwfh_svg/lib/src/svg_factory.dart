@@ -23,6 +23,13 @@ mixin SvgFactory on WidgetFactory {
   /// Default: `false`.
   bool get svgAllowDrawingOutsideViewBox => false;
 
+  /// Whether to load [url] as SVG based on its file extension.
+  ///
+  /// Override this to recognize SVGs served without a file extension.
+  /// SVG data URIs are handled separately before this check.
+  bool isSvgUrl(String url) =>
+      Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') == true;
+
   @override
   Widget? buildImageWidget(BuildMetadata meta, ImageSource src) {
     final url = src.url;
@@ -30,7 +37,7 @@ mixin SvgFactory on WidgetFactory {
     BytesLoader? bytesLoader;
     if (url.startsWith('data:image/svg+xml')) {
       bytesLoader = imageSvgFromDataUri(url);
-    } else if (Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') == true) {
+    } else if (isSvgUrl(url)) {
       if (url.startsWith('asset:')) {
         bytesLoader = imageSvgFromAsset(url);
       } else if (url.startsWith('file:')) {
