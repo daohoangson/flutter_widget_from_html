@@ -1512,6 +1512,30 @@ void main() {
       expect(findText('A\n  B'), findsOneWidget);
     });
 
+    testWidgets('#1243: an invalid value does not cancel pre-wrap',
+        (tester) async {
+      const html =
+          '<pre style="white-space: pre-wrap; white-space: invalid">Foo</pre>';
+      await explain(tester, html);
+      expect(find.byType(SingleChildScrollView), findsNothing);
+    });
+
+    testWidgets('#1243: matching custom and inline pre scroll only once',
+        (tester) async {
+      await explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          '<pre style="white-space: pre-wrap">'
+          '<span style="white-space: pre">Foo</span></pre>',
+          key: hwKey,
+          customStylesBuilder: (element) =>
+              element.localName == 'span' ? {'white-space': 'pre'} : null,
+        ),
+      );
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+
     testWidgets('#1243: pre-wrap allows wrapping inside PRE', (tester) async {
       const code = 'one two three four five six';
       Future<Size> render(String style,

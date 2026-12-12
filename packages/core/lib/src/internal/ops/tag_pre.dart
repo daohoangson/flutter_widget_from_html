@@ -11,7 +11,7 @@ class TagPre {
         debugLabel: kTagPre,
         defaultStyles: _defaultStyles,
         onRenderBlock: (tree, placeholder) {
-          if (tree.getStyle(kCssWhitespace)?.term == kCssWhitespacePreWrap) {
+          if (text_ops.whitespaceValue(tree) == kCssWhitespacePreWrap) {
             return placeholder;
           }
 

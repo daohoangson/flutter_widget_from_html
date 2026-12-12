@@ -39,6 +39,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   BuildOp? _styleMargin;
   BuildOp? _stylePadding;
   BuildOp? _styleVerticalAlign;
+  BuildOp? _styleWhitespacePre;
   BuildOp? _tagA;
   BuildOp? _tagDetails;
   BuildOp? _tagImg;
@@ -1129,7 +1130,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         }
         if (term == kCssWhitespacePre &&
             tree.element.localName != kTagPre &&
-            identical(tree.getStyle(kCssWhitespace), style)) {
+            text_ops.whitespaceValue(tree) == kCssWhitespacePre) {
           _preservePreOverride(tree);
         }
 
@@ -1158,7 +1159,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     var parent = tree;
     while (parent.hasParent) {
       parent = parent.parent;
-      final whitespace = parent.getStyle(kCssWhitespace)?.term;
+      final whitespace = text_ops.whitespaceValue(parent);
       if (whitespace == kCssWhitespacePre) {
         return; // An outer pre run already supplies horizontal scrolling.
       }
@@ -1167,7 +1168,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
       }
       if (whitespace == kCssWhitespacePreWrap) {
         // Only the explicit pre run needs the scroll view that PRE skipped.
-        tree.register(BuildOp.inline(
+        tree.register(_styleWhitespacePre ??= BuildOp.inline(
           debugLabel: kCssWhitespacePre,
           onRenderInlineBlock: (tree, child) =>
               buildHorizontalScrollView(tree, child) ?? child,

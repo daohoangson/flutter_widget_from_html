@@ -245,6 +245,20 @@ InheritedProperties whitespace(
 ) =>
     resolving.copyWith(value: whitespace);
 
+// Match the last declaration that actually affected whitespace inheritance.
+String? whitespaceValue(BuildTree tree) {
+  String? value;
+  for (final style in tree.styles) {
+    if (style.property == kCssWhitespace) {
+      final term = style.term;
+      if (term != null && whitespaceTryParse(term) != null) {
+        value = term;
+      }
+    }
+  }
+  return value;
+}
+
 CssWhitespace? whitespaceTryParse(String value) {
   switch (value) {
     case kCssWhitespaceNormal:
