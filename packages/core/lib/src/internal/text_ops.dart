@@ -252,6 +252,7 @@ CssWhitespace? whitespaceTryParse(String value) {
     case kCssWhitespaceNowrap:
       return CssWhitespace.nowrap;
     case kCssWhitespacePre:
+    case kCssWhitespacePreWrap:
       return CssWhitespace.pre;
   }
 

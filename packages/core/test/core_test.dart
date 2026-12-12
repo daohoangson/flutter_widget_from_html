@@ -1480,6 +1480,37 @@ void main() {
       expect(explained, equals('[CssBlock:child=[RichText:(:$text)]]'));
     });
 
+    testWidgets('#1243: pre-wrap preserves inline whitespace', (tester) async {
+      const value = 'First\n  Second';
+      const html =
+          '<div><span style="white-space: pre-wrap">$value</span></div>';
+      final explained = await explain(tester, html);
+      expect(explained, contains(value));
+    });
+
+    testWidgets('#1243: pre-wrap allows wrapping inside PRE', (tester) async {
+      const code = 'one two three four five six';
+      Future<Size> render(String style) async {
+        await explain(
+          tester,
+          null,
+          hw: SizedBox(
+            width: 80,
+            child: HtmlWidget(
+              '<pre$style><code>$code</code></pre>',
+              key: hwKey,
+            ),
+          ),
+        );
+        return tester.getSize(findText(code));
+      }
+
+      final original = await render('');
+      final wrapped = await render(' style="white-space: pre-wrap"');
+      expect(wrapped.width, lessThanOrEqualTo(80));
+      expect(wrapped.height, greaterThan(original.height));
+    });
+
     testWidgets('renders normal', (tester) async {
       const html = '<div style="white-space: normal">$text</div>';
       final e = await explain(tester, html);
