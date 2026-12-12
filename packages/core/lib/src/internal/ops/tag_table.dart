@@ -98,6 +98,7 @@ class TagTable {
           child: HtmlTable(
             border: border.getBorder(resolved),
             borderCollapse: borderCollapse == kCssBorderCollapseCollapse,
+            borderRadius: border.getBorderRadius(resolved),
             borderSpacing: borderSpacing?.getValue(resolved) ?? 0.0,
             padding: padding != null
                 ? _paddingEdgeInsets(padding, resolved)
@@ -211,6 +212,7 @@ class TagTable {
 
           return HtmlTableCell(
             border: border,
+            borderRadius: cssBorder.getBorderRadius(resolved),
             columnSpan: min(columnSpan, data.columns - columnStart),
             columnStart: columnStart,
             rowSpan: rowSpan,
@@ -336,7 +338,7 @@ class TagTable {
   }
 
   static BuildTree _onTableParsed(BuildTree tableTree) {
-    StyleBorder.skip(tableTree);
+    StyleBorder.skipSides(tableTree);
     return tableTree;
   }
 }
@@ -413,7 +415,7 @@ class _TagTableRow {
     }
 
     cellTree.register(_cellOp);
-    StyleBorder.skip(cellTree);
+    StyleBorder.skipSides(cellTree, radiusInsideSides: true);
     StyleSizing.registerBlockOp(cellTree);
   }
 
