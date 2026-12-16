@@ -56,6 +56,9 @@ class AnchorRegistry {
 
   AnchorRegistry(this._rootContext);
 
+  static Object alignmentKey(BuildContext context, String id) =>
+      (AnchorRegistry, context, id);
+
   Widget buildBodyItem(BuildContext context, int index, Widget widget) {
     final header = index * 2;
     final footer = index * 2 + 1;
@@ -90,6 +93,7 @@ class AnchorRegistry {
     final completer = Completer<bool>();
     _ensureVisible(
       id,
+      alignment: Zone.current[alignmentKey(_rootContext, id)] as double? ?? 0.0,
       completer: completer,
       curve: curve,
       duration: duration,
@@ -103,6 +107,7 @@ class AnchorRegistry {
 
   Future<void> _ensureVisible(
     String id, {
+    required double alignment,
     required Completer<bool> completer,
     required Curve curve,
     required Duration duration,
@@ -123,6 +128,7 @@ class AnchorRegistry {
       return completer.complete(
         _ensureVisibleContext(
           anchorContext,
+          alignment: alignment,
           curve: curve,
           duration: duration,
         ),
@@ -173,6 +179,7 @@ class AnchorRegistry {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _ensureVisible(
         id,
+        alignment: alignment,
         completer: completer,
         curve: curve,
         duration: duration,
