@@ -116,6 +116,36 @@ Future<void> main() async {
     group('network picture', () {
       const expectedPicture = '└_RawPictureVectorGraphicWidget';
 
+      test('checks the URL path for the SVG extension', () {
+        final factory = _NullLoadingFactory();
+        expect(factory.isSvgUrl('https://example.com/logo.SVG?v=1'), isTrue);
+        expect(factory.isSvgUrl('https://example.com/media/42'), isFalse);
+        expect(
+            factory.isSvgUrl('https://example.com/icon.png?v=.svg'), isFalse);
+      });
+
+      testWidgets('renders a known extensionless SVG URL', (tester) async {
+        const html = '<img src="https://example.com/media/42" alt="Logo">';
+        final loading = await HttpOverrides.runZoned(
+          () => core.explain(
+            tester,
+            null,
+            hw: HtmlWidget(
+              html,
+              factoryBuilder: () => _CmsFactory(),
+              key: core.hwKey,
+            ),
+            useExplainer: false,
+          ),
+          createHttpClient: (_) => _createMockSvgImageHttpClient(),
+        );
+        expect(loading, contains('└SvgPicture'));
+
+        await tester.pumpAndSettle();
+        final picture = await core.explainWithoutPumping(useExplainer: false);
+        expect(picture, contains(expectedPicture));
+      });
+
       testWidgets('renders picture', (WidgetTester tester) async {
         const src = 'http://domain.com/loading.svg';
         const html = '<img src="$src" />';
@@ -471,6 +501,11 @@ HttpClient _createMockSvgImageHttpClient() {
       .thenAnswer((_) => Stream.fromIterable(<List<int>>[redTriangleBytes]));
 
   return client;
+}
+
+class _CmsFactory extends WidgetFactory with SvgFactory {
+  @override
+  bool isSvgUrl(String url) => url == 'https://example.com/media/42';
 }
 
 class _NullLoadingFactory extends WidgetFactory with SvgFactory {
