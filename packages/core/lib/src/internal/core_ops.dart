@@ -94,6 +94,7 @@ const kCssWhitespace = 'white-space';
 const kCssWhitespaceNormal = 'normal';
 const kCssWhitespaceNowrap = 'nowrap';
 const kCssWhitespacePre = 'pre';
+const kCssWhitespacePreWrap = 'pre-wrap';
 
 extension on InheritedProperties {
   TextDirection get directionOrLtr => get() ?? TextDirection.ltr;

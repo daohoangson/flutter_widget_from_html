@@ -21,7 +21,9 @@ class Flattener implements Flattened {
   late List<_String> _firstStrings;
 
   late BuildBit _bit;
-  late InheritanceResolvers _inheritanceResolvers;
+  late BuildTree _styleTree = tree;
+  InheritanceResolvers get _inheritanceResolvers =>
+      _styleTree.inheritanceResolvers;
   var _hasInlineContent = false;
   InheritanceResolvers? _lastInlineContentResolvers;
   final _pending = <_PendingString>[];
@@ -182,7 +184,6 @@ class Flattener implements Flattened {
     _firstInheritanceResolvers = inheritanceResolvers;
     _firstStrings = [];
 
-    _inheritanceResolvers = _firstInheritanceResolvers;
     _strings = _firstStrings;
     _lastInlineContentResolvers = null;
   }
@@ -201,15 +202,21 @@ class Flattener implements Flattened {
 
   void _loop(BuildBit bit) {
     _bit = bit;
-    final thisInheritanceResolvers =
-        bit.effectiveInheritanceResolvers ?? _inheritanceResolvers;
+    var styleTree = bit.effectiveStyleTree ?? _styleTree;
+    // Borrowing adjacent styles must not move whitespace across a pre-wrap
+    // boundary. The owning element decides whether to preserve it.
+    if (styleTree != bit.parent &&
+        styleTree.isPreWrap != bit.parent.isPreWrap) {
+      styleTree = bit.parent;
+    }
+    final thisInheritanceResolvers = styleTree.inheritanceResolvers;
     if (_childrenBuilder == null) {
       _resetLoop(thisInheritanceResolvers);
     }
     if (!thisInheritanceResolvers.isIdenticalWith(_inheritanceResolvers)) {
       _saveSpan();
     }
-    _inheritanceResolvers = thisInheritanceResolvers;
+    _styleTree = styleTree;
 
     if (bit is TagBrBit) {
       _lineBreak();
@@ -531,13 +538,25 @@ class Flattener implements Flattened {
   }
 }
 
+extension on BuildTree {
+  bool get isPreWrap {
+    for (var tree = this; tree.hasParent; tree = tree.parent) {
+      final term = tree.getStyle(kCssWhitespace)?.term;
+      if (term != null) {
+        return term == kCssWhitespacePreWrap;
+      }
+    }
+    return false;
+  }
+}
+
 extension on BuildBit {
-  InheritanceResolvers? get effectiveInheritanceResolvers {
+  BuildTree? get effectiveStyleTree {
     // the below code will find the best resolvers for this whitespace bit
     // easy case: whitespace at the beginning of a tag, use the previous style
     final parent = this.parent;
     if (this is! WhitespaceBit) {
-      return parent.inheritanceResolvers;
+      return parent;
     }
     if (this == parent.first) {
       return null;
@@ -554,7 +573,7 @@ extension on BuildBit {
         }
 
         if (tree.parent == next.parent) {
-          return next.parent.inheritanceResolvers;
+          return next.parent;
         } else {
           return null;
         }
@@ -562,7 +581,7 @@ extension on BuildBit {
     }
 
     // fallback to parent's
-    return parent.inheritanceResolvers;
+    return parent;
   }
 
   BuildBit? get nextNonWhitespace {
