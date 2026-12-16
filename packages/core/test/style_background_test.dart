@@ -187,7 +187,7 @@ Future<void> main() async {
       expect(
         explained,
         equals(
-          '[Container:image=MemoryImage(bytes, scale: 1.0),child='
+          '[Container:image=DataUriImage(scale: 1.0),child='
           '[CssBlock:child=[RichText:(:Foo)]]'
           ']',
         ),

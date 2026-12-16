@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fwfh_chewie/fwfh_chewie.dart';
 
 import '_.dart';
 import 'mock_video_player_platform.dart';
@@ -160,17 +162,18 @@ void main() {
 
     testWidgets('renders video player with data uri', (tester) async {
       const h = '<video poster="$kDataUri"><source src="$src"></video>';
-      final explained = await explain(tester, h);
-      expect(
-        explained,
-        equals(
-          '[VideoPlayer:'
-          'url=$src,'
-          'aspectRatio=$defaultAspectRatio,'
-          'poster=[Image:image=MemoryImage(bytes, scale: 1.0)]'
-          ']',
-        ),
-      );
+      await explain(tester, h);
+      final finder = find.byType(VideoPlayer);
+      final video = tester.widget<VideoPlayer>(finder);
+      expect(video.url, src);
+      expect(video.aspectRatio.toStringAsFixed(2), defaultAspectRatio);
+      expect(video.poster, isA<Image>());
+      final poster = video.poster! as Image;
+      await tester.runAsync(() => precacheImage(
+            poster.image,
+            tester.element(finder),
+            onError: (error, _) => fail('Could not decode data URI: $error'),
+          ));
     });
 
     testWidgets('renders video player with url', (tester) async {

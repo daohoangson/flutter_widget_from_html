@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as dom;
@@ -7,6 +5,7 @@ import 'package:html/dom.dart' as dom;
 import 'core_data.dart';
 import 'core_html_widget.dart';
 import 'core_widget_factory.dart';
+import 'internal/data_uri_image.dart';
 import 'widgets/inline_custom_widget.dart';
 
 export 'external/csslib.dart';
@@ -173,35 +172,13 @@ typedef WidgetPlaceholderBuilder = Widget? Function(
   Widget child,
 );
 
-final _dataUriRegExp = RegExp('^data:[^;]+;([^,]+),');
-
 /// Returns [Uint8List] by decoding [dataUri].
 ///
 /// Supported encoding:
 ///
 /// - base64
 /// - utf8
-Uint8List? bytesFromDataUri(String dataUri) {
-  final match = _dataUriRegExp.matchAsPrefix(dataUri);
-  if (match == null) {
-    return null;
-  }
-
-  final prefix = match[0]!;
-  final encoding = match[1];
-  final data = dataUri.substring(prefix.length);
-
-  final Uint8List bytes;
-  if (encoding == 'base64') {
-    bytes = base64.decode(data);
-  } else if (encoding == 'utf8') {
-    bytes = Uint8List.fromList(data.codeUnits);
-  } else {
-    return null;
-  }
-
-  return bytes.isNotEmpty == true ? bytes : null;
-}
+Uint8List? bytesFromDataUri(String dataUri) => decodeDataUri(dataUri);
 
 /// Parses [key] from [map] as an double literal and return its value.
 double? tryParseDoubleFromMap(Map<dynamic, String> map, String key) {
