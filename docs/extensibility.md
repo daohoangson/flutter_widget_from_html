@@ -44,7 +44,7 @@ HtmlWidget(
 
 ## customWidgetBuilder
 
-For fairly simple widget, use `customWidgetBuilder`. You will need to handle the DOM element and its children manually.
+Returning a widget from `customWidgetBuilder` replaces the element and its children. For example, `Text(element.text)` loses nested formatting. To keep that formatting, [wrap the rendered child](#wrapping-styled-content) instead.
 
 This example renders a carousel ([live demo](https://demo.fwfh.dev/#/customwidgetbuilder), [try with fwfh.dev](https://try.fwfh.dev/?id=657d84b28eb0352657400160c97d0f9d)):
 
@@ -161,6 +161,37 @@ tree.register(BuildOp(
   priority: 9999,
 ));
 ```
+
+### Wrapping styled content
+
+Use `BuildOp.inline` to wrap a short span after its children have been parsed. The `child` passed to `onRenderInlineBlock` already includes the span's color and the bold text from `<b>`.
+
+```dart
+class BadgeFactory extends WidgetFactory {
+  @override
+  void parse(BuildTree tree) {
+    final element = tree.element;
+    if (element.localName == 'span' && element.classes.contains('badge')) {
+      tree.register(
+        BuildOp.inline(
+          onRenderInlineBlock: (_, child) =>
+              ColoredBox(color: const Color(0xFFFFFF00), child: child),
+        ),
+      );
+    }
+    super.parse(tree);
+  }
+}
+
+Widget buildStatus() => const HtmlWidget(
+      'Status: <span class="badge" style="color: green"><b>Ready</b></span>.',
+      factoryBuilder: BadgeFactory.new,
+    );
+```
+
+The badge occupies one box in the surrounding line. A long badge can move to the next line as a unit. If you only need to style text and want it to wrap between words, use [customStylesBuilder](#customstylesbuilder).
+
+### Replacing inline images
 
 The example below replaces smilie inline image with an emoji:
 
