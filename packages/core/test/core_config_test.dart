@@ -249,6 +249,68 @@ void main() {
   });
 
   group('customStylesBuilder', () {
+    group('#773: !important', () {
+      HtmlWidget styled(String inlineStyle) => HtmlWidget(
+            'Hello <span style="$inlineStyle">World</span>!',
+            customStylesBuilder: (e) =>
+                e.localName == 'span' ? {'color': 'white !important'} : null,
+            key: helper.hwKey,
+          );
+
+      testWidgets('overrides a normal inline color', (tester) async {
+        final e = await explain(tester, styled('color: #f50000'));
+        expect(e, equals('[RichText:(:Hello (#FFFFFFFF:World)(:!))]'));
+      });
+
+      testWidgets('keeps source order for important colors', (tester) async {
+        final e = await explain(tester, styled('color: red !important'));
+        expect(e, equals('[RichText:(:Hello (#FFFF0000:World)(:!))]'));
+      });
+
+      testWidgets('keeps a cell color over an important row color', (t) async {
+        const html = '<table><tr><td style="color: red">Text</td></tr></table>';
+        final e = await explain(
+          t,
+          HtmlWidget(
+            html,
+            customStylesBuilder: (e) =>
+                e.localName == 'tr' ? {'color': 'blue !important'} : null,
+            key: helper.hwKey,
+          ),
+        );
+        expect(e, contains('[RichText:(#FFFF0000:Text)]'));
+      });
+
+      testWidgets('overrides one side of a shorthand', (t) async {
+        final e = await explain(
+          t,
+          HtmlWidget(
+            '<div style="padding: 2px">Text</div>',
+            customStylesBuilder: (e) => e.localName == 'div'
+                ? {'padding-left': '7px !important'}
+                : null,
+            key: helper.hwKey,
+          ),
+        );
+        expect(e, contains('Padding:(2,2,2,7)'));
+      });
+
+      testWidgets('applies priority to display lookups', (tester) async {
+        const html = '<div>1 <div style="display: block">2</div></div>';
+        final e = await explain(
+          tester,
+          HtmlWidget(
+            html,
+            customStylesBuilder: (e) => e.attributes.containsKey('style')
+                ? {'display': 'none !important'}
+                : null,
+            key: helper.hwKey,
+          ),
+        );
+        expect(e, equals('[CssBlock:child=[RichText:(:1)]]'));
+      });
+    });
+
     group('color: red', () {
       const html = 'Hello <span class="name">World</span>!';
 
