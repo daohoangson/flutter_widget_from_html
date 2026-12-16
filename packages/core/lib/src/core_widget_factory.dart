@@ -9,6 +9,7 @@ import 'core_helpers.dart';
 import 'core_html_widget.dart';
 import 'internal/core_ops.dart';
 import 'internal/core_parser.dart';
+import 'internal/data_uri_image.dart';
 import 'internal/margin_vertical.dart';
 import 'internal/platform_specific/fallback.dart'
     if (dart.library.io) 'internal/platform_specific/io.dart';
@@ -568,15 +569,12 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     return AssetImage(assetName, package: package);
   }
 
-  /// Returns a [MemoryImage].
-  ImageProvider? imageProviderFromDataUri(String dataUri) {
-    final bytes = bytesFromDataUri(dataUri);
-    if (bytes == null) {
-      return null;
-    }
-
-    return MemoryImage(bytes);
-  }
+  /// Returns an image provider keyed by the data URI.
+  ///
+  /// The payload is decoded only when Flutter's image cache misses. Invalid
+  /// payloads are reported through the resulting image stream.
+  ImageProvider? imageProviderFromDataUri(String dataUri) =>
+      DataUriImage.tryParse(dataUri);
 
   /// Returns a [FileImage].
   ImageProvider? imageProviderFromFileUri(String url) {

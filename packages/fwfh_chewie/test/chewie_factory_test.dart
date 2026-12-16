@@ -167,7 +167,7 @@ void main() {
           '[VideoPlayer:'
           'url=$src,'
           'aspectRatio=$defaultAspectRatio,'
-          'poster=[Image:image=MemoryImage(bytes, scale: 1.0)]'
+          'poster=[Image:image=DataUriImage(scale: 1.0)]'
           ']',
         ),
       );
