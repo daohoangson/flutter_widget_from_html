@@ -16,10 +16,18 @@ class HtmlTable extends MultiChildRenderObjectWidget {
   /// Default: `false`.
   final bool borderCollapse;
 
+  /// The table border radius.
+  final BorderRadius? borderRadius;
+
   /// The gap between borders.
   ///
   /// Default: `0.0`.
   final double borderSpacing;
+
+  /// The space between the table border and its cells.
+  ///
+  /// Default: [EdgeInsets.zero].
+  final EdgeInsets padding;
 
   /// Determines the order to lay children out horizontally.
   ///
@@ -30,8 +38,10 @@ class HtmlTable extends MultiChildRenderObjectWidget {
   const HtmlTable({
     this.border,
     this.borderCollapse = false,
+    this.borderRadius,
     this.borderSpacing = 0.0,
     required super.children,
+    this.padding = EdgeInsets.zero,
     this.textDirection = TextDirection.ltr,
     super.key,
   });
@@ -43,9 +53,11 @@ class HtmlTable extends MultiChildRenderObjectWidget {
       border,
       textDirection,
       borderCollapse: borderCollapse,
+      borderRadius: borderRadius,
       borderSpacing: borderSpacing,
       maxWidth: hint?.maxWidth,
       minWidth: hint?.minWidth,
+      padding: padding,
     );
   }
 
@@ -61,8 +73,14 @@ class HtmlTable extends MultiChildRenderObjectWidget {
         ifTrue: 'borderCollapse: true',
       ),
     );
+    properties.add(
+      DiagnosticsProperty('borderRadius', borderRadius, defaultValue: null),
+    );
     properties
         .add(DoubleProperty('borderSpacing', borderSpacing, defaultValue: 0.0));
+    properties.add(
+      DiagnosticsProperty('padding', padding, defaultValue: EdgeInsets.zero),
+    );
     properties.add(
       DiagnosticsProperty(
         'textDirection',
@@ -78,9 +96,11 @@ class HtmlTable extends MultiChildRenderObjectWidget {
     (renderObject as _TableRenderObject)
       ..setBorder(border)
       ..setBorderCollapse(borderCollapse)
+      ..setBorderRadius(borderRadius)
       ..setBorderSpacing(borderSpacing)
       ..setMaxWidth(hint?.maxWidth)
       ..setMinWidth(hint?.minWidth)
+      ..setPadding(padding)
       ..setTextDirection(textDirection);
   }
 }
@@ -105,6 +125,9 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   /// The cell border sides.
   final Border? border;
 
+  /// The cell border radius.
+  final BorderRadius? borderRadius;
+
   /// The number of columns this cell should span.
   final int columnSpan;
 
@@ -117,21 +140,29 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   /// The row index this cell should start.
   final int rowStart;
 
+  /// The cell width.
+  ///
+  /// In a table with a width, it sets the width of its column.
+  final CssSizingValue? width;
+
   final bool _isCaption;
 
   /// Creates a TD (table cell) widget.
   const factory HtmlTableCell({
     Border? border,
+    BorderRadius? borderRadius,
     required Widget child,
     int columnSpan,
     required int columnStart,
     Key? key,
     int rowSpan,
     required int rowStart,
+    CssSizingValue? width,
   }) = HtmlTableCell._;
 
   const HtmlTableCell._({
     this.border,
+    this.borderRadius,
     required super.child,
     this.columnSpan = 1,
     required this.columnStart,
@@ -139,6 +170,7 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
     super.key,
     this.rowSpan = 1,
     required this.rowStart,
+    this.width,
   })  : assert(columnSpan >= 1),
         assert(columnStart >= 0),
         assert(rowSpan >= 1),
@@ -152,6 +184,11 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
 
     if (data.border != border) {
       data.border = border;
+      needsLayout = true;
+    }
+
+    if (data.borderRadius != borderRadius) {
+      data.borderRadius = borderRadius;
       needsLayout = true;
     }
 
@@ -180,6 +217,11 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
       needsLayout = true;
     }
 
+    if (data.width != width) {
+      data.width = width;
+      needsLayout = true;
+    }
+
     if (needsLayout) {
       final parent = renderObject.parent;
       if (parent is RenderObject) {
@@ -192,10 +234,14 @@ class HtmlTableCell extends ParentDataWidget<_TableCellData> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty('border', border, defaultValue: null));
+    properties.add(
+      DiagnosticsProperty('borderRadius', borderRadius, defaultValue: null),
+    );
     properties.add(IntProperty('columnSpan', columnSpan, defaultValue: 1));
     properties.add(IntProperty('columnStart', columnStart));
     properties.add(IntProperty('rowSpan', rowSpan, defaultValue: 1));
     properties.add(IntProperty('rowStart', rowStart));
+    properties.add(DiagnosticsProperty('width', width, defaultValue: null));
   }
 
   @override
@@ -248,11 +294,13 @@ extension on List<double> {
 
 class _TableCellData extends ContainerBoxParentData<RenderBox> {
   Border? border;
+  BorderRadius? borderRadius;
   int columnSpan = 1;
   int columnStart = 0;
   bool isCaption = false;
   int rowSpan = 1;
   int rowStart = 0;
+  CssSizingValue? width;
 
   double calculateHeight(_TableRenderObject tro, List<double> heights) {
     final gaps = tro._calculateRowGaps(this);
@@ -265,13 +313,12 @@ class _TableCellData extends ContainerBoxParentData<RenderBox> {
   }
 
   double calculateX(_TableRenderObject tro, List<double> widths) {
-    final padding = tro._border?.left.width ?? 0.0;
     final gaps = (columnStart + 1) * tro.columnGap;
-    return padding + widths.getRange(0, columnStart).sum + gaps;
+    return widths.getRange(0, columnStart).sum + gaps;
   }
 
   double calculateY(_TableRenderObject tro, List<double> heights) {
-    final padding = isCaption ? .0 : (tro._border?.top.width ?? 0.0);
+    final padding = isCaption ? .0 : tro.paddingTop;
     final gaps = (rowStart + 1) * tro.rowGap;
     return padding + heights.getRange(0, rowStart).sum + gaps;
   }
@@ -363,10 +410,15 @@ class _TableRenderLayouter {
 
     final requiredWidth = step1.requiredWidth;
     if (requiredWidth != null && step1.columnCount > 0) {
-      final cellMinWidth = requiredWidth / step1.columnCount;
-      for (var i = 0; i < cells.length; i++) {
-        final data = cells[i];
-        naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
+      final cellWidths = step2CellColumnWidths(step1, requiredWidth);
+      if (cellWidths != null) {
+        naiveColumnWidths.setAll(0, cellWidths);
+      } else {
+        final cellMinWidth = requiredWidth / step1.columnCount;
+        for (var i = 0; i < cells.length; i++) {
+          final data = cells[i];
+          naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
+        }
       }
     }
 
@@ -376,6 +428,45 @@ class _TableRenderLayouter {
           .map<double?>((v) => !v.isZero ? v : null)
           .toList(growable: false),
     );
+  }
+
+  /// Returns the column widths set by cell widths, `null` to split evenly.
+  List<double>? step2CellColumnWidths(
+    _TableDataStep1 step1,
+    double requiredWidth,
+  ) {
+    if (requiredWidth.isZero) {
+      return null;
+    }
+
+    final widths = List.filled(step1.columnCount, .0);
+    for (final data in step1.cells) {
+      if (data.columnSpan == 1) {
+        final width = data.width?.clamp(0, requiredWidth);
+        if (width != null) {
+          widths[data.columnStart] = max(widths[data.columnStart], width);
+        }
+      }
+    }
+
+    final widthsSum = widths.sum;
+    if (widthsSum.isZero) {
+      return null;
+    }
+
+    final autoCount = widths.where((w) => w.isZero).length;
+    if (autoCount == 0) {
+      return widths
+          .map((w) => w * requiredWidth / widthsSum)
+          .toList(growable: false);
+    }
+
+    final autoWidth = (requiredWidth - widthsSum) / autoCount;
+    if (autoWidth.isZero) {
+      return null;
+    }
+
+    return widths.map((w) => w.isZero ? autoWidth : w).toList(growable: false);
   }
 
   _TableDataStep3 step3MinIntrinsicWidth(_TableDataStep2 step2) {
@@ -584,9 +675,9 @@ class _TableRenderLayouter {
         double x;
         switch (tro._textDirection) {
           case TextDirection.ltr:
-            x = calculatedX;
+            x = tro.paddingLeft + calculatedX;
           case TextDirection.rtl:
-            x = calculatedWidth - childWidth - calculatedX;
+            x = calculatedWidth - tro.paddingRight - childWidth - calculatedX;
         }
 
         data.offset = Offset(x, calculatedY);
@@ -726,13 +817,17 @@ class _TableRenderObject extends RenderBox
     this._textDirection, {
     required double borderSpacing,
     required bool borderCollapse,
+    required BorderRadius? borderRadius,
     required double? maxWidth,
     required double? minWidth,
+    required EdgeInsets padding,
   })  : logger = Logger('fwfh.HtmlTable${loggers++}'),
         _borderCollapse = borderCollapse,
+        _borderRadius = borderRadius,
         _borderSpacing = borderSpacing,
         _maxWidth = maxWidth,
-        _minWidth = minWidth;
+        _minWidth = minWidth,
+        _padding = padding;
 
   Border? _border;
   void setBorder(Border? v) {
@@ -747,6 +842,14 @@ class _TableRenderObject extends RenderBox
     if (v != _borderCollapse) {
       _borderCollapse = v;
       markNeedsLayout();
+    }
+  }
+
+  BorderRadius? _borderRadius;
+  void setBorderRadius(BorderRadius? v) {
+    if (v != _borderRadius) {
+      _borderRadius = v;
+      markNeedsPaint();
     }
   }
 
@@ -776,6 +879,14 @@ class _TableRenderObject extends RenderBox
     }
   }
 
+  EdgeInsets _padding;
+  void setPadding(EdgeInsets v) {
+    if (v != _padding) {
+      _padding = v;
+      markNeedsLayout();
+    }
+  }
+
   TextDirection _textDirection;
   void setTextDirection(TextDirection v) {
     if (v != _textDirection) {
@@ -791,13 +902,13 @@ class _TableRenderObject extends RenderBox
         : _borderSpacing;
   }
 
-  double get paddingBottom => _border?.bottom.width ?? 0.0;
+  double get paddingBottom => (_border?.bottom.width ?? 0.0) + _padding.bottom;
 
-  double get paddingLeft => _border?.left.width ?? 0.0;
+  double get paddingLeft => (_border?.left.width ?? 0.0) + _padding.left;
 
-  double get paddingRight => _border?.right.width ?? 0.0;
+  double get paddingRight => (_border?.right.width ?? 0.0) + _padding.right;
 
-  double get paddingTop => _border?.top.width ?? 0.0;
+  double get paddingTop => (_border?.top.width ?? 0.0) + _padding.top;
 
   double get rowGap {
     final border = _border;
@@ -882,7 +993,8 @@ class _TableRenderObject extends RenderBox
   void paint(PaintingContext context, Offset offset) {
     final cellRect = _layout.cellRect;
     if (!cellRect.isEmpty) {
-      _border?.paint(context.canvas, cellRect.shift(offset));
+      _paintBorder(
+          context.canvas, cellRect.shift(offset), _border, _borderRadius);
     }
 
     var child = firstChild;
@@ -893,7 +1005,7 @@ class _TableRenderObject extends RenderBox
       context.paintChild(child, o);
 
       final borderRect = Rect.fromLTWH(o.dx, o.dy, s.width, s.height);
-      data.border?.paint(context.canvas, borderRect);
+      _paintBorder(context.canvas, borderRect, data.border, data.borderRadius);
 
       child = data.nextSibling;
     }
@@ -912,6 +1024,18 @@ class _TableRenderObject extends RenderBox
       child.parentData = _TableCellData();
     }
   }
+
+  static void _paintBorder(
+    Canvas canvas,
+    Rect rect,
+    Border? border,
+    BorderRadius? borderRadius,
+  ) =>
+      border?.paint(
+        canvas,
+        rect,
+        borderRadius: border.isUniform ? borderRadius : null,
+      );
 
   double _calculateColumnGaps(_TableCellData data) {
     return (data.columnSpan - 1) * columnGap;

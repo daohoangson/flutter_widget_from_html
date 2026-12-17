@@ -17,17 +17,21 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env:
+      # Forks don't have access to the Firebase Test Lab secret, skip those steps.
+      HAS_FTL_CREDENTIALS: ${{ secrets.FIREBASE_TEST_LAB_CREDENTIALS_JSON != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           cache: true
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           # only update gradle cache from demo_app.yml jobs
           cache-read-only: true
-      - run: echo JAVA_HOME=$JAVA_HOME_17_X64 >> $GITHUB_ENV
+      # AGP 9.3.1's release lint calls List.removeLast(), which JDK 17 does not have.
+      - run: echo JAVA_HOME=$JAVA_HOME_21_X64 >> $GITHUB_ENV
 
       - name: Run patrol build
         run: |
@@ -40,10 +44,13 @@ jobs:
           patrol build android --verbose --target patrol_test/auto_resize_test.dart
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: env.HAS_FTL_CREDENTIALS == 'true'
         with:
           credentials_json: ${{ secrets.FIREBASE_TEST_LAB_CREDENTIALS_JSON }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        if: env.HAS_FTL_CREDENTIALS == 'true'
       - name: Firebase Test Lab
+        if: env.HAS_FTL_CREDENTIALS == 'true'
         run: |
           set -e
 
@@ -67,14 +74,18 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
       FTL_XCODE_VERSION: "26.2"
+      # Forks don't have access to the signing and Firebase Test Lab secrets, skip those steps.
+      HAS_FTL_CREDENTIALS: ${{ secrets.FIREBASE_TEST_LAB_CREDENTIALS_JSON != '' }}
+      HAS_GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           cache: true
 
       - name: Unlock Fastlane secrets
+        if: env.HAS_GIT_CRYPT_KEY == 'true'
         env:
           GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
         run: |
@@ -100,6 +111,7 @@ jobs:
             exit 1
           fi
       - name: Run patrol build
+        if: env.HAS_GIT_CRYPT_KEY == 'true'
         run: |
           set -e
 
@@ -109,16 +121,19 @@ jobs:
           fastlane patrol_build
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: env.HAS_FTL_CREDENTIALS == 'true' && env.HAS_GIT_CRYPT_KEY == 'true'
         with:
           credentials_json: ${{ secrets.FIREBASE_TEST_LAB_CREDENTIALS_JSON }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        if: env.HAS_FTL_CREDENTIALS == 'true' && env.HAS_GIT_CRYPT_KEY == 'true'
       - name: Firebase Test Lab
+        if: env.HAS_FTL_CREDENTIALS == 'true' && env.HAS_GIT_CRYPT_KEY == 'true'
         run: |
           set -e
 
-          # https://github.com/leancodepl/patrol/blob/1e24994/.github/workflows/test-ios-device.yaml#L24
-          export IOS_DEVICE_MODEL=iphone14pro
-          export IOS_DEVICE_VERSION=16.6
+          # https://github.com/leancodepl/patrol/blob/7e0d175f2373801b9546c4b309539da5b9d30050/.github/workflows/test-ios-device.yaml#L26-L27
+          export IOS_DEVICE_MODEL=iphone16pro
+          export IOS_DEVICE_VERSION=18.3
 
           cd demo_app/build/ios_integ/Build/Products
           zip -r ios_tests.zip Release-iphoneos/*.app *.xctestrun

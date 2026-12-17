@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
@@ -306,6 +307,64 @@ Future<void> main() async {
     });
   });
 
+  group('border-radius', () {
+    testWidgets('renders TABLE border-radius', (WidgetTester tester) async {
+      const html = '<table style="background: #f00; border-radius: 5px">'
+          '<tr><td>Foo</td></tr></table>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[Container:color=#FFFF0000,'
+          'radius=[5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0],child='
+          '[SingleChildScrollView:child=[HtmlTable:children='
+          '${_richtext('Foo')}'
+          ']]]',
+        ),
+      );
+      expect(tester.table.borderRadius, equals(BorderRadius.circular(5)));
+    });
+
+    testWidgets('renders TD border-radius', (WidgetTester tester) async {
+      const html = '<table><tr><td bgcolor="#f00" style="border-radius: 5px">'
+          'Foo</td></tr></table>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[SingleChildScrollView:child=[HtmlTable:children='
+          '[HtmlTableCell:child=[Container:color=#FFFF0000,'
+          'radius=[5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0],child='
+          '[Padding:(1,1,1,1),child='
+          '[Align:alignment=centerLeft,widthFactor=1.0,child=[CssBlock:child='
+          '[RichText:(:Foo)]]]]]]'
+          ']]',
+        ),
+      );
+      expect(tester.cell.borderRadius, equals(BorderRadius.circular(5)));
+    });
+
+    testWidgets('renders TD border-radius inside border', (tester) async {
+      const html = '<table><tr><td bgcolor="#f00" '
+          'style="border: 2px solid; border-radius: 5px">Foo</td></tr></table>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        contains('[Container:color=#FFFF0000,'
+            'radius=[3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0],child='),
+      );
+      expect(tester.cell.borderRadius, equals(BorderRadius.circular(5)));
+    });
+
+    testWidgets('skips TD border-radius with non-uniform border', (t) async {
+      const html = '<table><tr><td bgcolor="#f00" '
+          'style="border-top: 2px solid; border-radius: 5px">Foo</td></tr>'
+          '</table>';
+      final explained = await explain(t, html);
+      expect(explained, isNot(contains('radius=')));
+    });
+  });
+
   group('cellpadding', () {
     testWidgets('renders without cellpadding', (WidgetTester tester) async {
       const html = '<table><tr><td>Foo</td></tr></table>';
@@ -337,6 +396,43 @@ Future<void> main() async {
         expect(explained, isNot(contains('[Padding:(1,1,1,1),child=')));
         expect(explained, contains('[Padding:(2,2,2,2),child='));
       });
+    });
+  });
+
+  group('padding', () {
+    testWidgets('renders padding inside border', (WidgetTester tester) async {
+      const html = '<table style="border: 1px solid; padding: 10px">'
+          '<tr><td>Foo</td></tr></table>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[SingleChildScrollView:child=[HtmlTable:children='
+          '${_richtext('Foo')}'
+          ']]',
+        ),
+      );
+      expect(tester.table.padding, equals(const EdgeInsets.all(10)));
+
+      final tableTopLeft = tester.getTopLeft(find.byType(HtmlTable));
+      final fooTopLeft = tester.getTopLeft(find.byType(RichText));
+      // border + padding + border-spacing + cellpadding
+      expect(fooTopLeft - tableTopLeft, equals(const Offset(14, 14)));
+    });
+
+    testWidgets('skips padding with border-collapse', (tester) async {
+      const html = '<table style="border-collapse: collapse; padding: 10px">'
+          '<tr><td>Foo</td></tr></table>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[SingleChildScrollView:child=[HtmlTable:children='
+          '${_richtext('Foo')}'
+          ']]',
+        ),
+      );
+      expect(tester.table.padding, equals(EdgeInsets.zero));
     });
   });
 
@@ -643,6 +739,186 @@ Future<void> main() async {
       expect(actual.width, equals(expected.width));
       expect(actual.left, equals(windowSize - actual.right));
     });
+
+    group('TD width inside TABLE width=100%', () {
+      const table = '<table width="100%" cellpadding="0" cellspacing="0">';
+      const spacer = '<td width="20"></td>';
+
+      Future<double> explainLeft(WidgetTester tester, String rows) async {
+        tester.setWindowSize(const Size(windowSize, windowSize));
+        await explain(tester, '$table$rows</table>');
+        return tester.getTopLeft(find.byType(RichText).last).dx;
+      }
+
+      testWidgets('renders spacers', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr>$spacer<td>Foo</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('renders spacers with colspan', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td colspan="3">Foo</td></tr>'
+          '<tr>$spacer<td>Bar</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('centers between empty cells', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr style="width: 100%"><td></td><td width="42">Foo</td><td></td></tr>',
+        );
+        expect(left, equals(29.0));
+      });
+
+      testWidgets('renders percentage', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="25%">Foo</td><td>Bar</td></tr>',
+        );
+        expect(left, equals(25.0));
+      });
+
+      testWidgets('renders max-width', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td style="width: 60px; max-width: 20px">Foo</td>'
+          '<td>Bar</td></tr>',
+        );
+        expect(left, equals(20.0));
+      });
+
+      testWidgets('scales widths of all columns', (WidgetTester tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="20">Foo</td><td width="30">Bar</td></tr>',
+        );
+        expect(left, equals(40.0));
+      });
+
+      testWidgets('splits evenly without room left', (tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr><td width="100">Foo</td><td>Bar</td></tr>',
+        );
+        expect(left, equals(50.0));
+      });
+
+      testWidgets('renders long word without overflow', (tester) async {
+        final left = await explainLeft(
+          tester,
+          '<tr>$spacer<td>${'Foo' * 10}</td>$spacer</tr>',
+        );
+        expect(left, equals(20.0));
+        final tableSize = tester.getSize(find.byType(HtmlTable));
+        expect(tableSize.width, equals(windowSize));
+      });
+    });
+  });
+
+  group('table layout regressions', () {
+    testWidgets('allows spacing to exceed the specified width', (tester) async {
+      const html = '<table width="100" cellspacing="40">'
+          '<tr><td>A</td><td>B</td></tr></table>';
+      await explain(tester, html);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(HtmlTable)).width, greaterThan(120));
+    });
+
+    testWidgets('keeps a label on one line in either row order',
+        (tester) async {
+      tester.setWindowSize(const Size(240, 240));
+      const table = '<table width="100%" cellpadding="0" cellspacing="0">';
+      const cells = '<tr><td width="110">A</td><td>B B</td><td>C</td></tr>';
+      const span = '<tr><td colspan="2" width="160">Heading</td>'
+          '<td width="80">C</td></tr>';
+
+      for (final rows in ['$cells$span', '$span$cells']) {
+        await explain(tester, '<p>B B</p>$table$rows</table>');
+        final labels = helper.findText('B B');
+        final cellLabel = find.descendant(
+          of: find.byType(HtmlTable),
+          matching: labels,
+        );
+        expect(labels, findsNWidgets(2));
+        expect(cellLabel, findsOneWidget);
+        final cellElement = cellLabel.evaluate().single;
+        final standaloneLabel = find.byWidget(
+          labels.evaluate().singleWhere((label) => label != cellElement).widget,
+        );
+        expect(
+          tester.getSize(cellLabel).height,
+          equals(tester.getSize(standaloneLabel).height),
+        );
+      }
+    });
+
+    testWidgets('leaves room for a sibling of a 100% cell', (tester) async {
+      tester.setWindowSize(const Size(300, 300));
+      const label = 'Labels';
+      const html = '<table cellspacing="0"><tr><td width="100%">X</td>'
+          '<td>$label</td></tr></table>';
+      await explain(tester, html);
+
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scrollable.position.maxScrollExtent, isZero);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        helper.findText(label),
+      );
+      final boxes = paragraph.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: label.length),
+      );
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      expect(boxes, isNotEmpty);
+      for (final box in boxes) {
+        final bounds = box.toRect().shift(paragraph.localToGlobal(Offset.zero));
+        expect(viewport.intersect(bounds), equals(bounds));
+      }
+    });
+
+    testWidgets('limits column width by the cell max-width', (tester) async {
+      const html = '<table cellspacing="0" cellpadding="0"><tr>'
+          '<td style="width:220px;max-width:20px">X</td>'
+          '<td>Y</td></tr></table>';
+      await explain(tester, html);
+
+      final x = tester.getTopLeft(helper.findText('X')).dx;
+      final y = tester.getTopLeft(helper.findText('Y')).dx;
+      expect(y - x, equals(20));
+    });
+
+    testWidgets('lays out a flex cell after resizing the table',
+        (tester) async {
+      const html = '<table width="100%"><tr><td>'
+          '<div style="display:flex"><span>Order</span><span>123</span></div>'
+          '</td><td width="180">B</td></tr></table>';
+      const child = HtmlWidget(html, textStyle: TextStyle(fontSize: 10));
+      final flex = find.byType(HtmlFlex);
+      final flexWidths = <double>[];
+
+      for (final width in [200.0, 225.0]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Center(child: SizedBox(width: width, child: child)),
+        ));
+        expect(tester.takeException(), isNull);
+        for (final label in ['Order', '123']) {
+          expect(
+            find.descendant(
+              of: flex,
+              matching: find.textContaining(label, findRichText: true),
+            ),
+            findsOneWidget,
+          );
+        }
+        flexWidths.add(tester.getSize(flex).width);
+      }
+      expect(flexWidths.last, greaterThan(flexWidths.first));
+    });
   });
 
   group('valign', () {
@@ -939,6 +1215,22 @@ Future<void> main() async {
         await explain(t, '<table cellspacing="20"><tr><td>2</td></tr></table>');
         final after = t.table;
         expect(after.borderSpacing, equals(20.0));
+      });
+
+      testWidgets('updates padding', (WidgetTester tester) async {
+        await explain(
+          tester,
+          '<table style="padding: 10px"><tr><td>1</td></tr></table>',
+        );
+        final before = tester.table;
+        expect(before.padding, equals(const EdgeInsets.all(10)));
+
+        await explain(
+          tester,
+          '<table style="padding: 20px"><tr><td>2</td></tr></table>',
+        );
+        final after = tester.table;
+        expect(after.padding, equals(const EdgeInsets.all(20)));
       });
 
       testWidgets('updates textDirection', (WidgetTester tester) async {
@@ -1773,6 +2065,8 @@ void _loggerSetup() {
 String _richtext(String text) => _padding('[RichText:(:$text)]');
 
 extension on WidgetTester {
+  HtmlTableCell get cell => widget(find.byType(HtmlTableCell));
+
   HtmlTable get table => widget(find.byType(HtmlTable));
 }
 

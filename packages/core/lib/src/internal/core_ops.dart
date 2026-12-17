@@ -23,6 +23,7 @@ part 'ops/column.dart';
 part 'ops/priorities.dart';
 part 'ops/style_background.dart';
 part 'ops/style_border.dart';
+part 'ops/style_box_shadow.dart';
 part 'ops/style_display.dart';
 part 'ops/style_display_flex.dart';
 part 'ops/style_ellipsis.dart';
@@ -94,6 +95,7 @@ const kCssWhitespace = 'white-space';
 const kCssWhitespaceNormal = 'normal';
 const kCssWhitespaceNowrap = 'nowrap';
 const kCssWhitespacePre = 'pre';
+const kCssWhitespacePreWrap = 'pre-wrap';
 
 extension on InheritedProperties {
   TextDirection get directionOrLtr => get() ?? TextDirection.ltr;

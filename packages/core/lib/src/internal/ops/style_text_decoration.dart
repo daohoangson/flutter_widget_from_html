@@ -116,6 +116,13 @@ InheritedProperties textDecorationLine(
       decoration: combined,
       debugLabel: 'fwfh: $kCssTextDecorationLine',
     ),
+    value: TextStyleDecorationLine(
+      TextDecoration.combine([
+        if (value.over == true) TextDecoration.overline,
+        if (value.strike == true) TextDecoration.lineThrough,
+        if (value.under == true) TextDecoration.underline,
+      ]),
+    ),
   );
 }
 

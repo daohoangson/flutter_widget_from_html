@@ -85,6 +85,12 @@ class TagTable {
         ? tryParseCssLength(borderSpacingExpression)
         : null;
 
+    // the padding goes inside the border, collapsed tables have none
+    StylePadding.skip(tableTree);
+    final padding = borderCollapse == kCssBorderCollapseCollapse
+        ? null
+        : tryParseCssLengthBox(tableTree, kCssPadding);
+
     final layoutBuilder = HtmlLayoutBuilder(
       builder: (context, bc) {
         final resolved = tableTree.inheritanceResolvers.resolve(context);
@@ -92,7 +98,11 @@ class TagTable {
           child: HtmlTable(
             border: border.getBorder(resolved),
             borderCollapse: borderCollapse == kCssBorderCollapseCollapse,
+            borderRadius: border.getBorderRadius(resolved),
             borderSpacing: borderSpacing?.getValue(resolved) ?? 0.0,
+            padding: padding != null
+                ? _paddingEdgeInsets(padding, resolved)
+                : EdgeInsets.zero,
             textDirection: resolved.directionOrLtr,
             children: List.from(
               data.builders
@@ -202,15 +212,36 @@ class TagTable {
 
           return HtmlTableCell(
             border: border,
+            borderRadius: cssBorder.getBorderRadius(resolved),
             columnSpan: min(columnSpan, data.columns - columnStart),
             columnStart: columnStart,
             rowSpan: rowSpan,
             rowStart: rowStart,
+            width: _cellWidth(cellTree, resolved),
             child: child,
           );
         });
       }
     }
+  }
+
+  static CssSizingValue? _cellWidth(
+    BuildTree cellTree,
+    InheritedProperties resolved,
+  ) {
+    final input = cellTree.sizingInput;
+    final width = input?.preferredWidth;
+    if (width == null || width == StyleSizing.k100percent) {
+      return null;
+    }
+
+    final value = width.getValue(resolved);
+    final maxValue = input?.maxWidth?.getValue(resolved);
+    if (value != null && maxValue != null && maxValue < value) {
+      return CssSizingValue.value(maxValue);
+    }
+
+    return width.getSizing(resolved);
   }
 
   static StylesMap _borderDefaultStyles(dom.Element element) {
@@ -327,7 +358,7 @@ class TagTable {
   }
 
   static BuildTree _onTableParsed(BuildTree tableTree) {
-    StyleBorder.skip(tableTree);
+    StyleBorder.skipSides(tableTree);
     return tableTree;
   }
 }
@@ -374,7 +405,10 @@ class _TagTableRow {
 
     for (final style in rowTree.styles) {
       // forward all row styles to its cells, this is quite dangerous...
-      cellTree.styles.add(style);
+      // except width, which browsers ignore on rows
+      if (style.property != kCssWidth) {
+        cellTree.styles.add(style);
+      }
     }
 
     _registerCellOp(cellTree);
@@ -404,7 +438,7 @@ class _TagTableRow {
     }
 
     cellTree.register(_cellOp);
-    StyleBorder.skip(cellTree);
+    StyleBorder.skipSides(cellTree, radiusInsideSides: true);
     StyleSizing.registerBlockOp(cellTree);
   }
 

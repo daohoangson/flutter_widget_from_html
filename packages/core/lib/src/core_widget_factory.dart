@@ -9,6 +9,7 @@ import 'core_helpers.dart';
 import 'core_html_widget.dart';
 import 'internal/core_ops.dart';
 import 'internal/core_parser.dart';
+import 'internal/data_uri_image.dart';
 import 'internal/margin_vertical.dart';
 import 'internal/platform_specific/fallback.dart'
     if (dart.library.io) 'internal/platform_specific/io.dart';
@@ -34,10 +35,12 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
   BuildOp? _styleBackground;
   BuildOp? _styleBorder;
+  BuildOp? _styleBoxShadow;
   BuildOp? _styleDisplayFlex;
   BuildOp? _styleMargin;
   BuildOp? _stylePadding;
   BuildOp? _styleVerticalAlign;
+  BuildOp? _styleWhitespacePre;
   BuildOp? _tagA;
   BuildOp? _tagDetails;
   BuildOp? _tagImg;
@@ -150,11 +153,13 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     Widget child, {
     BoxBorder? border,
     BorderRadius? borderRadius,
+    List<BoxShadow>? boxShadow,
     Color? color,
     DecorationImage? image,
   }) {
     if (border == null &&
         borderRadius == null &&
+        boxShadow == null &&
         color == null &&
         image == null) {
       return child;
@@ -167,6 +172,7 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         prevDeco is BoxDecoration ? prevDeco : const BoxDecoration();
     var decoration = baseDeco.copyWith(
       border: border,
+      boxShadow: boxShadow,
       color: color,
       image: image,
     );
@@ -563,15 +569,12 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
     return AssetImage(assetName, package: package);
   }
 
-  /// Returns a [MemoryImage].
-  ImageProvider? imageProviderFromDataUri(String dataUri) {
-    final bytes = bytesFromDataUri(dataUri);
-    if (bytes == null) {
-      return null;
-    }
-
-    return MemoryImage(bytes);
-  }
+  /// Returns an image provider keyed by the data URI.
+  ///
+  /// The payload is decoded only when Flutter's image cache misses. Invalid
+  /// payloads are reported through the resulting image stream.
+  ImageProvider? imageProviderFromDataUri(String dataUri) =>
+      DataUriImage.tryParse(dataUri);
 
   /// Returns a [FileImage].
   ImageProvider? imageProviderFromFileUri(String url) {
@@ -1029,6 +1032,9 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
   void parseStyle(BuildTree tree, css.Declaration style) {
     final key = style.property;
     switch (key) {
+      case kCssBoxShadow:
+        tree.register(_styleBoxShadow ??= StyleBoxShadow(this).buildOp);
+
       case kCssColor:
         final color = tryParseColor(style.value)?.rawValue;
         if (color != null) {
@@ -1120,6 +1126,11 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         if (whitespace != null) {
           tree.inherit(text_ops.whitespace, whitespace);
         }
+        if (term == kCssWhitespacePre &&
+            tree.element.localName != kTagPre &&
+            text_ops.whitespaceValue(tree) == kCssWhitespacePre) {
+          _preservePreOverride(tree);
+        }
 
       case kCssTextShadow:
         textShadowApply(tree, style);
@@ -1139,6 +1150,29 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
     if (key.startsWith(kCssPadding)) {
       tree.register(_stylePadding ??= StylePadding(this).buildOp);
+    }
+  }
+
+  void _preservePreOverride(BuildTree tree) {
+    var parent = tree;
+    while (parent.hasParent) {
+      parent = parent.parent;
+      final whitespace = text_ops.whitespaceValue(parent);
+      if (whitespace == kCssWhitespacePre) {
+        return; // An outer pre run already supplies horizontal scrolling.
+      }
+      if (parent.element.localName != kTagPre) {
+        continue;
+      }
+      if (whitespace == kCssWhitespacePreWrap) {
+        // Only the explicit pre run needs the scroll view that PRE skipped.
+        tree.register(_styleWhitespacePre ??= BuildOp.inline(
+          debugLabel: kCssWhitespacePre,
+          onRenderInlineBlock: (tree, child) =>
+              buildHorizontalScrollView(tree, child) ?? child,
+        ));
+      }
+      break;
     }
   }
 

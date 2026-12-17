@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   build:
+    env:
+      # Forks don't have access to the deployment secrets, skip those steps.
+      HAS_APPETIZE_TOKEN: ${{ secrets.APPETIZE_API_TOKEN != '' }}
+      HAS_VERCEL_TOKEN: ${{ secrets.ZEIT_TOKEN != '' }}
     defaults:
       run:
         working-directory: demo_app
@@ -25,14 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           cache: true
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - run: echo JAVA_HOME=$JAVA_HOME_17_X64 >> $GITHUB_ENV
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # AGP 9.3.1's release lint calls List.removeLast(), which JDK 17 does not have.
+      - run: echo JAVA_HOME=$JAVA_HOME_21_X64 >> $GITHUB_ENV
 
       - run: flutter build apk --debug
       - name: Upload debug APK
+        if: env.HAS_APPETIZE_TOKEN == 'true'
         id: appetize
         run: |
           set -e
@@ -62,6 +68,7 @@ jobs:
         run: cp -R build/app/outputs/apk/release build/web/apks
 
       - name: Deploy via Vercel
+        if: env.HAS_VERCEL_TOKEN == 'true'
         # https://github.com/vercel/vercel/discussions/4468
         id: now
         env:
@@ -92,7 +99,7 @@ jobs:
           echo "url=${_url}" >> $GITHUB_OUTPUT
       - name: Create comment
         if: steps.now.conclusion == 'success'
-        uses: daohoangson/comment-on-github@35b21121fdbadf807678bec8210cdd7f22a934fe # v2.2.2
+        uses: daohoangson/comment-on-github@728d4f729944c04faa5feda57291d3675875cb1a # v2.2.3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

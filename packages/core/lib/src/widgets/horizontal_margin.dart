@@ -55,6 +55,15 @@ class _HorizontalMarginRenderObject extends RenderShiftedBox {
 
   double get marginsOrZero => _left.or(0) + _right.or(0);
 
+  BoxConstraints _childConstraints(BoxConstraints bc) {
+    final edges = EdgeInsets.only(left: _left.or(0), right: _right.or(0));
+    final cc = bc.deflate(edges);
+    // An auto margin takes the free space, so the child must be free to be narrower.
+    return _left.isInfinite || _right.isInfinite
+        ? cc.copyWith(minWidth: 0)
+        : cc;
+  }
+
   @override
   double? computeDryBaseline(
     BoxConstraints constraints,
@@ -65,9 +74,7 @@ class _HorizontalMarginRenderObject extends RenderShiftedBox {
       return null;
     }
 
-    final edges = EdgeInsets.only(left: _left.or(0), right: _right.or(0));
-    final cc = constraints.deflate(edges);
-    return scopedChild.getDryBaseline(cc, baseline);
+    return scopedChild.getDryBaseline(_childConstraints(constraints), baseline);
   }
 
   @override
@@ -103,23 +110,28 @@ class _HorizontalMarginRenderObject extends RenderShiftedBox {
       return bc.constrain(Size(marginsOrZero, 0));
     }
 
-    final edges = EdgeInsets.only(left: _left.or(0), right: _right.or(0));
-    final cc = bc.deflate(edges);
-    final childSize = fn(scopedChild, cc);
+    final childSize = fn(scopedChild, _childConstraints(bc));
     final width = bc.maxWidth.orChildWithMargins(childSize, _left, _right);
     final fullSize = bc.constrain(Size(width, childSize.height));
 
     if (identical(fn, ChildLayoutHelper.layoutChild)) {
       final delta = max(.0, fullSize.width - childSize.width);
-      final leftWeight = _left.or(fullSize.width);
-      final totalWeight = leftWeight + _right.or(fullSize.width);
-      final leftMax = totalWeight == .0 ? .0 : delta / totalWeight * leftWeight;
-
       final data = scopedChild.parentData! as BoxParentData;
-      data.offset = Offset(min(_left, leftMax), 0);
+      data.offset = Offset(_computeLeft(delta), 0);
     }
 
     return fullSize;
+  }
+
+  double _computeLeft(double delta) {
+    if (_left.isInfinite) {
+      return _right.isInfinite ? delta / 2 : max(.0, delta - _right);
+    }
+    if (_right.isInfinite || marginsOrZero == .0) {
+      return min(_left, delta);
+    }
+
+    return min(_left, delta / marginsOrZero * _left);
   }
 }
 
