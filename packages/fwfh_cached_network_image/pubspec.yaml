@@ -29,6 +29,7 @@ dev_dependencies:
   file: any
   flutter_test:
     sdk: flutter
+  leak_tracker_flutter_testing: any
   lint: any
   mocktail: ^1.0.0
 

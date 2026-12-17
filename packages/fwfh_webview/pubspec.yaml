@@ -31,6 +31,7 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  leak_tracker_flutter_testing: any
   lint: any
   measurer: ^2.1.1
   plugin_platform_interface: any

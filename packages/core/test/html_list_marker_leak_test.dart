@@ -4,8 +4,6 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 
 void main() {
-  LeakTesting.enable();
-
   testWidgets(
     'disposes list marker TextPainters',
     experimentalLeakTesting: LeakTesting.settings.withTrackedAll(),
