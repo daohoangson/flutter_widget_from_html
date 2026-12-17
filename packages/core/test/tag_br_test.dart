@@ -199,6 +199,12 @@ void main() {
           'width="20" height="20"><br><br>';
       const html = '<p>$image</p><p>$image</p>';
       await helper.explain(tester, html);
+      addTearDown(() async {
+        await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      });
 
       final rect = tester.getRect(find.byKey(helper.hwKey));
       expect(rect.height, 70.0);
