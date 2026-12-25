@@ -15,6 +15,8 @@ const kTagSvg = 'svg';
 /// A mixin that can render SVG with `flutter_svg` plugin.
 mixin SvgFactory on WidgetFactory {
   BuildOp? _tagSvg;
+  BuildOp? _tagSvgBlock;
+  BuildOp? _tagSvgInline;
 
   /// Controls whether the SVG can be drawn outside
   /// of the clip boundary of its view box.
@@ -103,6 +105,7 @@ mixin SvgFactory on WidgetFactory {
       case kTagSvg:
         meta.register(
           _tagSvg ??= BuildOp(
+            alwaysRenderBlock: false,
             // TODO: set debugLabel when our minimum core version >= 1.0
             defaultStyles: (element) {
               // other tags that share the same logic:
@@ -134,6 +137,66 @@ mixin SvgFactory on WidgetFactory {
     }
 
     return super.parse(meta);
+  }
+
+  @override
+  void parseStyleDisplay(BuildMetadata meta, String? value) {
+    if (meta.element.localName != kTagSvg) {
+      return super.parseStyleDisplay(meta, value);
+    }
+
+    if ((value == null || value.startsWith('inline')) && !_isFlexItem(meta)) {
+      meta.register(
+        _tagSvgInline ??= BuildOp(
+          onParsed: (tree) {
+            final bit = tree.first;
+            final Widget? child;
+            if (tree.element.localName == kTagSvg) {
+              child = tree.build();
+            } else if (bit is WidgetBit &&
+                bit.alignment == PlaceholderAlignment.baseline) {
+              // already replaced by `border`
+              child = bit.child;
+            } else {
+              // already replaced by `vertical-align`
+              return tree;
+            }
+
+            final parent = tree.parent;
+            return parent.sub()
+              ..append(
+                WidgetBit.inline(
+                  parent,
+                  child ?? widget0,
+                  // SvgPicture does not support dry baseline
+                  alignment: PlaceholderAlignment.aboveBaseline,
+                ),
+              );
+          },
+          priority: kPriorityInlineBlockDefault,
+        ),
+      );
+      return super.parseStyleDisplay(meta, null);
+    }
+
+    meta.register(_tagSvgBlock ??= BuildOp(alwaysRenderBlock: true));
+    return super.parseStyleDisplay(meta, value);
+  }
+
+  /// Returns `true` if [tree] is the only content of a flex item.
+  static bool _isFlexItem(BuildTree tree) {
+    final text = tree.element.text.trim();
+    var parent = tree.parent;
+    while (parent.getStyle('display')?.term != 'flex') {
+      final element = parent.element;
+      if (!parent.hasParent ||
+          element.children.length > 1 ||
+          element.text.trim() != text) {
+        return false;
+      }
+      parent = parent.parent;
+    }
+    return true;
   }
 
   Widget _buildSvgPicture(
