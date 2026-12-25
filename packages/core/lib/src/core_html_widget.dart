@@ -11,6 +11,7 @@ import 'core_data.dart';
 import 'core_helpers.dart';
 import 'core_widget_factory.dart';
 import 'internal/core_build_tree.dart';
+import 'internal/core_ops.dart' show AnchorRegistry;
 import 'material_theme.dart';
 
 final _logger = Logger('fwfh.HtmlWidget');
@@ -235,7 +236,18 @@ class HtmlWidgetState extends State<HtmlWidget> {
   }
 
   /// Scrolls to make sure the requested anchor is as visible as possible.
-  Future<bool> scrollToAnchor(String id) => _wf.onTapUrl('#$id');
+  ///
+  /// [alignment] positions the anchor within the viewport, as in
+  /// [ScrollPosition.ensureVisible]. Use 0.0 for the start (default),
+  /// 0.5 for the center or 1.0 for the end.
+  Future<bool> scrollToAnchor(String id, {double alignment = 0.0}) {
+    // Preserve onTapUrl and onTapAnchor overrides without sharing mutable
+    // state between concurrent calls. The context survives a registry reset.
+    return runZoned(
+      () => _wf.onTapUrl('#$id'),
+      zoneValues: {AnchorRegistry.alignmentKey(context, id): alignment},
+    );
+  }
 
   Future<Widget> _buildAsync() async {
     if (widget.html.isEmpty) {
