@@ -9,6 +9,7 @@ import '../core_data.dart';
 import '../core_helpers.dart';
 import '../core_widget_factory.dart';
 import 'core_ops.dart';
+import 'core_parser.dart';
 import 'declarations_cache.dart';
 import 'flattener.dart';
 
@@ -171,8 +172,6 @@ class CoreBuildTree extends BuildTree {
 
     for (final style in values.reversed) {
       if (style.property == property) {
-        // TODO: add support for `!important`
-        // https://github.com/daohoangson/flutter_widget_from_html/issues/773
         return style;
       }
     }
@@ -329,6 +328,8 @@ class CoreBuildTree extends BuildTree {
       }
     }
 
+    // Earlier declarations may have been forwarded by a parent (e.g. a TR).
+    final localStart = _styles._values?.length ?? 0;
     _customStylesBuilder();
 
     final elementStyles = element.styles;
@@ -336,7 +337,7 @@ class CoreBuildTree extends BuildTree {
       _styles.addAll(elementStyles);
     }
 
-    _styles._isLocked = true;
+    _styles.lock(localStart);
     final values = _styles._values;
     if (values != null) {
       for (final style in values.toList(growable: false)) {
@@ -423,6 +424,58 @@ class _LockableDeclarations extends LockableList<css.Declaration> {
 
   @override
   bool get isLocked => _isLocked;
+
+  void lock(int localStart) {
+    _isLocked = true;
+    final values = _values;
+    if (values == null || values.length - localStart < 2) {
+      return;
+    }
+
+    final local = values.skip(localStart);
+    if (!local.any((s) => s.important)) {
+      return;
+    }
+
+    // Only move lower-priority declarations that compete with an important
+    // one. The relative order of width and height determines the sizing axis.
+    final important = {
+      for (final s in local)
+        if (s.important && _canOverride(s)) _propertyGroup(s.property),
+    };
+    bool lowerPriority(css.Declaration style) =>
+        !style.important && important.contains(_propertyGroup(style.property));
+
+    _values = [
+      ...values.take(localStart),
+      ...local.where(lowerPriority),
+      ...local.where((s) => !lowerPriority(s)),
+    ];
+  }
+
+  // An unsupported dimension is ignored by StyleSizing and must not move
+  // an earlier valid dimension ahead of the other axis.
+  static bool _canOverride(css.Declaration style) => switch (style.property) {
+        kCssWidth || kCssHeight => tryParseCssLength(style.value) != null,
+        _ => true,
+      };
+
+  // Shorthands can override individual properties and vice versa.
+  static String _propertyGroup(String property) {
+    for (final shorthand in const [
+      kCssBackground,
+      kCssBorder,
+      kCssMargin,
+      kCssPadding,
+      kCssTextDecoration,
+      kCssTextEmphasis,
+    ]) {
+      if (property.startsWith('$shorthand-')) {
+        return shorthand;
+      }
+    }
+    return property;
+  }
 
   @override
   Iterator<css.Declaration> get iterator =>

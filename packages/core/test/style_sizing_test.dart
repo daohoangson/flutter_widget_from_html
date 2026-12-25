@@ -538,6 +538,44 @@ Future<void> main() async {
       );
     });
 
+    testWidgets('#773: !important keeps the preferred axis', (tester) async {
+      final result = await explain(
+        tester,
+        '<div style="width: 10px !important; height: 20px; width: 30px">Foo</div>',
+        useExplainer: false,
+      );
+      expect(
+        result,
+        contains('CssSizing(preferredHeight*: 20.0, preferredWidth: 10.0)'),
+      );
+    });
+
+    testWidgets('#773: unsupported important width keeps the preferred axis',
+        (tester) async {
+      final result = await explain(
+        tester,
+        '<div style="height: 20px; width: 10px; width: max-content !important">Foo</div>',
+        useExplainer: false,
+      );
+      expect(
+        result,
+        contains('CssSizing(preferredHeight: 20.0, preferredWidth*: 10.0)'),
+      );
+    });
+
+    testWidgets('#773: unsupported important height keeps the preferred axis',
+        (tester) async {
+      final result = await explain(
+        tester,
+        '<div style="width: 10px; height: 20px; height: fit-content !important">Foo</div>',
+        useExplainer: false,
+      );
+      expect(
+        result,
+        contains('CssSizing(preferredHeight*: 20.0, preferredWidth: 10.0)'),
+      );
+    });
+
     testWidgets('updates size', (tester) async {
       final before = await explain(
         tester,

@@ -159,6 +159,10 @@ These tags and their contents will be ignored:
 
 ### Inline stylings
 
+Use `!important` in `customStylesBuilder` to override a normal inline style.
+For example, `{'color': 'white !important'}` overrides `style="color: red"`.
+If both declarations are important, the inline style wins.
+
 - background: 1 value (color)
   - background-color: `currentcolor`, hex values, `rgb()`, `hsl()` or named colors
   - background-image: `url()` with support for asset (`asset://`), data uri, local file (`file://`) and network image
