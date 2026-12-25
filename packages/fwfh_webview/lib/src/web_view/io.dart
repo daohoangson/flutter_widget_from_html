@@ -28,6 +28,7 @@ class WebViewState extends State<WebView> {
   late double _aspectRatio;
   String? _firstFinishedUrl;
   _Issue37? _issue37;
+  bool _pageStarted = false;
   _ResizeObserver? _resizeObserver;
 
   @override
@@ -69,6 +70,7 @@ class WebViewState extends State<WebView> {
     await _controller.setNavigationDelegate(
       lib.NavigationDelegate(
         onPageFinished: _onPageFinished,
+        onPageStarted: (_) => _pageStarted = true,
         onNavigationRequest: widget.interceptNavigationRequest != null
             ? (req) => _interceptNavigationRequest(req)
             : null,
@@ -99,10 +101,7 @@ class WebViewState extends State<WebView> {
       );
     }
 
-    final uri = Uri.tryParse(widget.url);
-    if (mounted && uri != null) {
-      await _controller.loadRequest(uri);
-    }
+    await _loadUrl(widget.url);
   }
 
   @override
@@ -157,6 +156,15 @@ class WebViewState extends State<WebView> {
   lib.NavigationDecision _interceptNavigationRequest(
     lib.NavigationRequest req,
   ) {
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        widget.referer != null &&
+        !_pageStarted &&
+        req.isMainFrame) {
+      // the Android plugin loads redirects again without our `Referer`
+      unawaited(_ignoreError(_loadUrl(req.url)));
+      return lib.NavigationDecision.prevent;
+    }
+
     var intercepted = false;
     final callback = widget.interceptNavigationRequest;
     if (callback != null &&
@@ -170,6 +178,17 @@ class WebViewState extends State<WebView> {
     return intercepted
         ? lib.NavigationDecision.prevent
         : lib.NavigationDecision.navigate;
+  }
+
+  Future<void> _loadUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (mounted && uri != null) {
+      final referer = widget.referer;
+      await _controller.loadRequest(
+        uri,
+        headers: {if (referer != null) 'Referer': referer},
+      );
+    }
   }
 
   void _onAndroidHideCustomWidgetDefault() {

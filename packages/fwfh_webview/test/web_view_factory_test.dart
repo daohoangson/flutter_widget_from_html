@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:fwfh_webview/fwfh_webview.dart';
@@ -85,6 +86,41 @@ void main() {
         ),
       );
       expect(explained, contains('mediaPlaybackAlwaysAllow=true'));
+    });
+
+    group('webViewReferer', () {
+      Future<String> explainReferer(
+        WidgetTester tester,
+        WidgetFactory Function() factoryBuilder,
+      ) =>
+          helper.explain(
+            tester,
+            null,
+            explainer: webViewExplainer,
+            hw: HtmlWidget(
+              html,
+              key: helper.hwKey,
+              factoryBuilder: factoryBuilder,
+            ),
+          );
+
+      testWidgets('renders without value', (tester) async {
+        final explained =
+            await explainReferer(tester, () => WebViewWidgetFactory());
+        expect(explained, isNot(contains('referer')));
+      });
+
+      testWidgets('renders string', (tester) async {
+        final explained = await explainReferer(tester, () => _WebViewReferer());
+        expect(explained, contains('referer=https://com.example.app'));
+      });
+
+      testWidgets('skips when buildWebView is overridden', (tester) async {
+        final explained =
+            await explainReferer(tester, () => _WebViewRefererCustomBuild());
+        expect(explained, contains('[WebView:url=$src,'));
+        expect(explained, isNot(contains('referer')));
+      });
     });
 
     testWidgets('webViewUnsupportedWorkaroundForIssue37', (tester) async {
@@ -425,6 +461,23 @@ class _WebViewMediaPlaybackAlwaysAllow extends WidgetFactory
     with WebViewFactory {
   @override
   bool get webViewMediaPlaybackAlwaysAllow => true;
+}
+
+class _WebViewReferer extends WidgetFactory with WebViewFactory {
+  @override
+  String? get webViewReferer => 'https://com.example.app';
+}
+
+class _WebViewRefererCustomBuild extends _WebViewReferer {
+  @override
+  Widget? buildWebView(
+    BuildMetadata meta,
+    String url, {
+    double? height,
+    Iterable<String>? sandbox,
+    double? width,
+  }) =>
+      WebView(url, aspectRatio: 16 / 9);
 }
 
 class _WebViewUnsupportedWorkaroundForIssue37False extends WidgetFactory

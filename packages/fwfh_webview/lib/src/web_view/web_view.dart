@@ -85,6 +85,25 @@ class WebView extends StatefulWidget {
   /// {@endtemplate}
   final void Function(Widget child)? onAndroidShowCustomWidget;
 
+  /// {@template web_view.referer}
+  /// The value used for the HTTP `Referer` request header.
+  ///
+  /// YouTube requires `https://<app ID>` and shows error 153 without it.
+  /// The app ID is the application ID on Android and the bundle ID on iOS,
+  /// return a different value for each platform if they are not the same.
+  ///
+  /// For example: `'https://com.example.app'`, replace `com.example.app` with
+  /// your own app ID.
+  ///
+  /// The value is sent to the website of every iframe.
+  /// Websites that they redirect to may receive it too.
+  ///
+  /// Default: `null` (the header is not sent).
+  ///
+  /// Flutter Web is not supported.
+  /// {@endtemplate}
+  final String? referer;
+
   /// {@template web_view.unsupportedWorkaroundForIssue37}
   /// Controls whether or not to apply workaround for
   /// [video continue playing after locking the phone or navigate to another screen](https://github.com/daohoangson/flutter_widget_from_html/issues/37)
@@ -137,6 +156,7 @@ class WebView extends StatefulWidget {
     this.materialThemeMode = MaterialThemeMode.auto,
     this.onAndroidHideCustomWidget,
     this.onAndroidShowCustomWidget,
+    this.referer,
     this.unsupportedWorkaroundForIssue37 = true,
     this.userAgent,
     super.key,
