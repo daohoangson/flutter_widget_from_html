@@ -32,6 +32,32 @@ const kCssDisplayTableCell = 'table-cell';
 const kCssDisplayTableCaption = 'table-caption';
 
 class TagTable {
+  static const _displayValues = {
+    kCssDisplayBlock,
+    'contents',
+    kCssDisplayFlex,
+    'flow-root',
+    'grid',
+    'initial',
+    kCssDisplayInline,
+    kCssDisplayInlineBlock,
+    'inline-flex',
+    'inline-grid',
+    'inline-table',
+    'list-item',
+    kCssDisplayNone,
+    kCssDisplayTable,
+    kCssDisplayTableCaption,
+    kCssDisplayTableCell,
+    'table-column',
+    'table-column-group',
+    kCssDisplayTableFooterGroup,
+    kCssDisplayTableHeaderGroup,
+    kCssDisplayTableRow,
+    kCssDisplayTableRowGroup,
+    'unset',
+  };
+
   final WidgetFactory wf;
 
   late final BuildOp borderOp;
@@ -65,7 +91,7 @@ class TagTable {
     BuildTree tableTree,
     WidgetPlaceholder placeholder,
   ) {
-    final data = tableTree.tableData;
+    final data = _tableData(tableTree);
 
     _prepareHtmlTableCaptionBuilders(data);
     _prepareHtmlTableCellBuilders(tableTree, data.header);
@@ -153,7 +179,7 @@ class TagTable {
     BuildTree tableTree,
     _TagTableRowGroup group,
   ) {
-    final data = tableTree.tableData;
+    final data = _tableData(tableTree);
     final rowStartOffset = data.rows;
     final rowSpanMax = group.rows.length;
 
@@ -260,16 +286,40 @@ class TagTable {
       {kCssBorder: kCssBorderInherit};
 
   static String? _getCssDisplayValue(BuildTree tree) {
+    final tagDisplay = _getTagDisplayValue(tree.element.localName);
     for (final style in tree.element.styles.reversed) {
-      if (style.property == kCssDisplay) {
-        final term = style.term;
-        if (term != null) {
-          return term;
-        }
+      final term = style.term?.toLowerCase();
+      if (style.property != kCssDisplay || !_displayValues.contains(term)) {
+        continue;
       }
+
+      switch (term) {
+        case kCssDisplayNone:
+        case 'table-column':
+        case 'table-column-group':
+          return kCssDisplayNone;
+      }
+
+      switch (tagDisplay) {
+        case null:
+        case kCssDisplayTableCell:
+          return term;
+        case kCssDisplayTableCaption:
+        case kCssDisplayTableRow:
+          return tagDisplay;
+      }
+
+      return term != kCssDisplayTableRow &&
+              term!.startsWith('$kCssDisplayTable-')
+          ? term
+          : tagDisplay;
     }
 
-    switch (tree.element.localName) {
+    return tagDisplay;
+  }
+
+  static String? _getTagDisplayValue(String? localName) {
+    switch (localName) {
       case kTagTableRow:
         return kCssDisplayTableRow;
       case kTagTableHeaderGroup:
@@ -295,13 +345,27 @@ class TagTable {
       switch (subTree.element.localName) {
         case kTagTableCell:
         case kTagTableHeaderCell:
-          subTree.register(
-            const BuildOp.v2(
-              debugLabel: '$kTagTable--$kAttributeBorder--child',
-              defaultStyles: _cssBorderInherit,
-              priority: Early.tagTableAttributeBorderChild,
-            ),
-          );
+          if (_getCssDisplayValue(subTree) == kCssDisplayTableCell) {
+            subTree.register(
+              const BuildOp.v2(
+                debugLabel: '$kTagTable--$kAttributeBorder--child',
+                defaultStyles: _cssBorderInherit,
+                priority: Early.tagTableAttributeBorderChild,
+              ),
+            );
+          } else if (subTree.element.parent?.parent?.parent ==
+              tableTree.element) {
+            // only cells can resolve an inherited border
+            subTree.register(
+              BuildOp.v2(
+                debugLabel: '$kTagTable--$kAttributeBorder--child',
+                defaultStyles: (_) => {
+                  kCssBorder: '${tableTree.element.attributeBorder}px solid',
+                },
+                priority: Early.tagTableAttributeBorderChild,
+              ),
+            );
+          }
       }
     }
   }
@@ -321,12 +385,16 @@ class TagTable {
     }
   }
 
-  static void _onTableChild(BuildTree tableTree, BuildTree subTree) {
+  _TagTableData _tableData(BuildTree tableTree) =>
+      tableTree.getNonInherited<_TagTableData>() ??
+      tableTree.setNonInherited(_TagTableData(wf));
+
+  void _onTableChild(BuildTree tableTree, BuildTree subTree) {
     if (subTree.element.parent != tableTree.element) {
       return;
     }
 
-    final data = tableTree.tableData;
+    final data = _tableData(tableTree);
     final which = _getCssDisplayValue(subTree);
     switch (which) {
       case kCssDisplayTableCaption:
@@ -363,23 +431,23 @@ class TagTable {
   }
 }
 
-extension on BuildTree {
-  _TagTableData get tableData =>
-      getNonInherited<_TagTableData>() ?? setNonInherited(_TagTableData());
-}
-
 extension on dom.Element {
   double get attributeBorder =>
       tryParseDoubleFromMap(attributes, kAttributeBorder) ?? 0.0;
 }
 
 class _TagTableRow {
+  final WidgetFactory wf;
+
   final cells = <_TagTableDataCell>[];
 
   late final BuildOp _rowOp;
   late final BuildOp _cellOp;
+  late final BuildOp _nonCellOp;
 
-  _TagTableRow() {
+  BuildTree? _anonymousTree;
+
+  _TagTableRow(this.wf) {
     _rowOp = BuildOp(
       alwaysRenderBlock: true,
       debugLabel: kTagTableRow,
@@ -392,6 +460,11 @@ class _TagTableRow {
       debugLabel: kTagTableCell,
       onRenderedBlock: _onCellRenderedBlock,
     );
+    _nonCellOp = BuildOp(
+      debugLabel: '$kTagTableRow--anonymous',
+      onParsed: _onNonCellParsed,
+      priority: Late.tagTableNonCell,
+    );
   }
 
   void _onRowChild(BuildTree rowTree, BuildTree cellTree) {
@@ -399,14 +472,24 @@ class _TagTableRow {
     if (e.parent != rowTree.element) {
       return;
     }
-    if (TagTable._getCssDisplayValue(cellTree) != kCssDisplayTableCell) {
+
+    if (rowTree.getStyle(kCssDisplay)?.term == kCssDisplayNone) {
+      return;
+    }
+
+    final display = TagTable._getCssDisplayValue(cellTree);
+    if (display != kCssDisplayTableCell) {
+      if (display != kCssDisplayNone &&
+          TagTable._getTagDisplayValue(e.localName) == kCssDisplayTableCell) {
+        cellTree.register(_nonCellOp);
+      }
       return;
     }
 
     for (final style in rowTree.styles) {
       // forward all row styles to its cells, this is quite dangerous...
-      // except width, which browsers ignore on rows
-      if (style.property != kCssWidth) {
+      // except width, which browsers ignore on rows, and display
+      if (style.property != kCssWidth && style.property != kCssDisplay) {
         cellTree.styles.add(style);
       }
     }
@@ -414,7 +497,62 @@ class _TagTableRow {
     _registerCellOp(cellTree);
   }
 
+  /// Moves consecutive TD / TH that are not cells into one anonymous cell.
+  ///
+  /// https://www.w3.org/TR/CSS22/tables.html#anonymous-boxes
+  BuildTree _onNonCellParsed(BuildTree tree) {
+    final rowTree = tree.parent;
+    final anonymousTree = _anonymousTree ??= _newAnonymousCell(rowTree);
+
+    if (tree.isInline == false) {
+      StyleVerticalAlign.skip(tree);
+      final block = tree.build();
+      if (block != null) {
+        anonymousTree.append(WidgetBit.block(anonymousTree, block));
+      }
+    } else {
+      anonymousTree.append(tree);
+    }
+
+    return rowTree.sub();
+  }
+
+  BuildTree _newAnonymousCell(BuildTree rowTree) {
+    final tree = rowTree.sub(element: dom.Element.tag(kTagTableCell));
+    for (final style in rowTree.styles) {
+      final property = style.property;
+      if (property == kCssHeight) {
+        // rows grow with their contents
+        tree[kCssMinHeight] = style.value?.span?.text ?? '';
+      } else if (property.startsWith(kCssBackground) ||
+          property.startsWith(kCssBorder)) {
+        tree.styles.add(style);
+      }
+    }
+    for (final style in tree.styles) {
+      wf.parseStyle(tree, style);
+    }
+    StyleBorder.skipSides(tree, radiusInsideSides: true);
+
+    late final child = tree.build();
+    cells.add(
+      _TagTableDataCell(
+        tree,
+        child: WidgetPlaceholder(
+          builder: (_, __) => child,
+          debugLabel: '$kTagTableRow--anonymous',
+        ),
+        columnSpan: 1,
+        rowSpan: 1,
+      ),
+    );
+
+    return tree;
+  }
+
   void _onCellRenderedBlock(BuildTree cellTree, Widget block) {
+    _anonymousTree = null;
+
     final attributes = cellTree.element.attributes;
     cells.add(
       _TagTableDataCell(
@@ -456,11 +594,13 @@ class _TagTableRow {
 }
 
 class _TagTableRowGroup {
+  final WidgetFactory wf;
+
   final rows = <_TagTableRow>[];
 
   late final BuildOp _groupOp;
 
-  _TagTableRowGroup(String debugLabel) {
+  _TagTableRowGroup(this.wf, String debugLabel) {
     _groupOp = BuildOp(
       debugLabel: debugLabel,
       onVisitChild: _onGroupChild,
@@ -473,13 +613,13 @@ class _TagTableRowGroup {
       return rows.last;
     }
 
-    final row = _TagTableRow();
+    final row = _TagTableRow(wf);
     rows.add(row);
     return row;
   }
 
   _TagTableRow newRow() {
-    final row = _TagTableRow();
+    final row = _TagTableRow(wf);
     rows.add(row);
     return row;
   }
@@ -497,21 +637,25 @@ class _TagTableRowGroup {
 }
 
 class _TagTableData {
+  final WidgetFactory wf;
+
   final bodies = <_TagTableRowGroup>[];
   final captions = <Widget>[];
-  final footer = _TagTableRowGroup(kCssDisplayTableFooterGroup);
-  final header = _TagTableRowGroup(kCssDisplayTableHeaderGroup);
+  late final footer = _TagTableRowGroup(wf, kCssDisplayTableFooterGroup);
+  late final header = _TagTableRowGroup(wf, kCssDisplayTableHeaderGroup);
 
   final builders = <HtmlTableCell? Function(BuildContext context)>[];
   final cells = <int, Map<int, int>>{};
   int columns = 0;
   int rows = 0;
 
+  _TagTableData(this.wf);
+
   _TagTableRowGroup get latestBody =>
       bodies.isNotEmpty ? bodies.last : newBody();
 
   _TagTableRowGroup newBody() {
-    final body = _TagTableRowGroup(kCssDisplayTableRowGroup);
+    final body = _TagTableRowGroup(wf, kCssDisplayTableRowGroup);
     bodies.add(body);
     return body;
   }

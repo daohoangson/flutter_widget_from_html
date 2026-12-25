@@ -1179,6 +1179,324 @@ Future<void> main() async {
     );
   });
 
+  group('non-table display', () {
+    Offset topLeft(WidgetTester tester, String text) =>
+        tester.getTopLeft(helper.findText(text));
+
+    for (final display in [
+      'block',
+      'flex',
+      'inline',
+      'inline-block',
+      'table',
+      'initial',
+    ]) {
+      for (final tag in ['td', 'th']) {
+        testWidgets('renders $tag $display in its column', (tester) async {
+          await explain(
+            tester,
+            '<table><tr><td>A</td><$tag style="display:$display">B</$tag>'
+            '<td>C</td></tr><tr><td>D</td><td>E</td><td>F</td></tr></table>',
+          );
+
+          final b = topLeft(tester, 'B');
+          expect(b.dx, equals(topLeft(tester, 'E').dx));
+          expect(b.dy, equals(topLeft(tester, 'A').dy));
+          expect(
+            topLeft(tester, 'C').dx,
+            equals(topLeft(tester, 'F').dx),
+          );
+        });
+      }
+    }
+
+    testWidgets('stacks consecutive blocks in one column', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:block">A</td>\n'
+        '<td style="display:none">X</td>\n'
+        '<td style="display:block">B</td><td>C</td></tr>'
+        '<tr><td>D</td><td>E</td></tr></table>',
+      );
+
+      final a = topLeft(tester, 'A');
+      final b = topLeft(tester, 'B');
+      expect(helper.findText('X'), findsNothing);
+      expect(b.dx, equals(a.dx));
+      expect(b.dy, greaterThan(a.dy));
+      expect(topLeft(tester, 'C').dx, equals(topLeft(tester, 'E').dx));
+    });
+
+    testWidgets('keeps consecutive inlines on one line', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:inline">A</td>'
+        '<td style="display:inline">B</td><td>C</td></tr>'
+        '<tr><td>D</td><td>E</td></tr></table>',
+      );
+
+      final a = topLeft(tester, 'A');
+      final b = topLeft(tester, 'B');
+      expect(b.dx, greaterThan(a.dx));
+      expect(b.dy, equals(a.dy));
+      expect(topLeft(tester, 'C').dx, equals(topLeft(tester, 'E').dx));
+    });
+
+    testWidgets('starts a new column after a cell', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:block">A</td><td>B</td>'
+        '<td style="display:block">C</td></tr>'
+        '<tr><td>D</td><td>E</td><td>F</td></tr></table>',
+      );
+
+      for (final pair in ['AD', 'BE', 'CF']) {
+        expect(
+          topLeft(tester, pair[0]).dx,
+          equals(topLeft(tester, pair[1]).dx),
+          reason: pair,
+        );
+      }
+    });
+
+    testWidgets('ignores colspan and rowspan', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td colspan="2" rowspan="2" style="display:block">A</td>'
+        '<td>B</td></tr><tr><td>C</td><td>D</td></tr></table>',
+      );
+
+      expect(topLeft(tester, 'A').dx, equals(topLeft(tester, 'C').dx));
+      expect(topLeft(tester, 'B').dx, equals(topLeft(tester, 'D').dx));
+    });
+
+    testWidgets('renders next to rowspan', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td rowspan="2">A</td><td>B</td><td>C</td></tr>'
+        '<tr><td style="display:block">D</td><td>E</td></tr></table>',
+      );
+
+      expect(topLeft(tester, 'D').dx, equals(topLeft(tester, 'B').dx));
+      expect(topLeft(tester, 'E').dx, equals(topLeft(tester, 'C').dx));
+    });
+
+    testWidgets('keeps the column of an empty block', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:block"></td><td>A</td></tr>'
+        '<tr><td>B</td><td>C</td></tr></table>',
+      );
+
+      expect(topLeft(tester, 'A').dx, equals(topLeft(tester, 'C').dx));
+    });
+
+    testWidgets('keeps the column of an empty inline', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:inline;vertical-align:baseline"></td>'
+        '<td>A</td></tr><tr><td>B</td><td>C</td></tr></table>',
+      );
+
+      expect(topLeft(tester, 'A').dx, equals(topLeft(tester, 'C').dx));
+    });
+
+    testWidgets('ignores invalid values', (tester) async {
+      const html = '<table><tr><td rowspan="2" style="x">A</td>'
+          '<td style="x">B</td><td colspan="2" style="x">C</td></tr>'
+          '<tr><td>D</td><td>E</td><td>F</td></tr></table>';
+      final expected = await explain(tester, html.replaceAll('x', ''));
+      final actual =
+          await explain(tester, html.replaceAll('x', 'display:invalid'));
+      expect(actual, equals(expected));
+    });
+
+    for (final style in [
+      'display:none;display:invalid',
+      'display:NONE',
+      'display:table-column',
+    ]) {
+      testWidgets('hides $style', (tester) async {
+        await explain(
+          tester,
+          '<table><tr><td style="$style">A</td><td>B</td></tr>'
+          '<tr style="$style"><td style="display:block">A</td></tr></table>',
+        );
+        expect(helper.findText('A'), findsNothing);
+        expect(helper.findText('B'), findsOneWidget);
+      });
+    }
+
+    testWidgets('renders row background and height once', (tester) async {
+      for (final display in ['block', 'inline']) {
+        final explained = await explain(
+          tester,
+          '<table><tr style="background:#f00;height:60px">'
+          '<td style="display:$display">A</td>'
+          '<td style="display:$display">B</td></tr>'
+          '<tr><td>C</td></tr></table>',
+        );
+
+        const container = '[Container:color=#FFFF0000,child=';
+        expect(container.allMatches(explained), hasLength(1));
+
+        final cell = find.byType(HtmlTableCell).first;
+        expect(tester.getSize(cell).height, equals(60));
+        expect(
+          tester.getSize(
+            find.descendant(of: cell, matching: find.byType(Container)),
+          ),
+          equals(tester.getSize(cell)),
+        );
+      }
+    });
+
+    testWidgets('grows over row height', (tester) async {
+      await explain(
+        tester,
+        '<table><tr style="height:20px"><td style="display:block">A</td>'
+        '<td style="display:block">B</td></tr><tr><td>C</td></tr></table>',
+      );
+      expect(
+        topLeft(tester, 'C').dy,
+        greaterThan(tester.getBottomLeft(helper.findText('B')).dy),
+      );
+    });
+
+    testWidgets('renders row border once', (tester) async {
+      final explained = await explain(
+        tester,
+        '<table><tr style="border:3px solid #f00">'
+        '<td style="display:block">A</td></tr></table>',
+      );
+      expect(explained, isNot(contains('[Container:border=')));
+
+      final cell = tester.widget<HtmlTableCell>(find.byType(HtmlTableCell));
+      expect(cell.border!.top.width, equals(3));
+    });
+
+    testWidgets('inherits row text styles', (tester) async {
+      final explained = await explain(
+        tester,
+        '<table><tr style="color:#f00;text-align:right">'
+        '<td style="display:block">A</td></tr></table>',
+      );
+      expect(explained, contains('align=right,(#FFFF0000:A)'));
+    });
+
+    testWidgets('renders block at the top', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td style="display:block;vertical-align:middle">A</td>'
+        '<td>B<br>C<br>D</td></tr></table>',
+      );
+      final cell = find.byType(HtmlTableCell).first;
+      expect(
+        topLeft(tester, 'A').dy,
+        lessThan(tester.getCenter(cell).dy - 10),
+      );
+    });
+
+    testWidgets('renders border attribute', (tester) async {
+      const td = '<td style="display:block">A</td>';
+      const inner = '<table><tr>$td</tr></table>';
+      const border = 'border=1.0@solid#FF001234';
+
+      final outer = await explain(
+        tester,
+        '<table border="1"><tr>$td<td style="display:block">$inner</td>'
+        '</tr></table>',
+      );
+      expect('[Container:$border'.allMatches(outer), hasLength(2));
+
+      final both = await explain(
+        tester,
+        '<table border="1"><tr><td style="display:block">'
+        '${inner.replaceFirst('<table>', '<table border="1">')}'
+        '</td></tr></table>',
+      );
+      expect('[Container:$border'.allMatches(both), hasLength(2));
+    });
+
+    testWidgets('renders nested table', (tester) async {
+      await explain(
+        tester,
+        '<table><tr><td>A</td><td style="display:block">'
+        '<table><tr><td>B</td><td style="display:block">C</td></tr></table>'
+        '</td></tr></table>',
+      );
+
+      expect(topLeft(tester, 'C').dy, equals(topLeft(tester, 'B').dy));
+      expect(
+        topLeft(tester, 'C').dx,
+        greaterThan(topLeft(tester, 'B').dx),
+      );
+    });
+
+    const rows = '<tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr>';
+    final tables = {
+      'TR': rows.replaceFirst('<tr>', '<tr style="display:block">'),
+      'TR flex': rows.replaceAll('<tr>', '<tr style="display:flex">'),
+      'THEAD': '<thead style="display:block">$rows</thead>',
+      'TBODY': '<tbody style="display:block">$rows</tbody>',
+      'TFOOT': '<tfoot style="display:block">$rows</tfoot>',
+      'TR table-cell':
+          rows.replaceAll('<tr>', '<tr style="display:table-cell">'),
+      'TBODY table-row': '<tbody style="display:table-row">$rows</tbody>',
+      'TR none then table-row': rows.replaceAll(
+        '<tr>',
+        '<tr style="display:none;display:table-row">',
+      ),
+    };
+    for (final entry in tables.entries) {
+      testWidgets('renders ${entry.key} as usual', (tester) async {
+        final expected =
+            await explain(tester, '<table><tbody>$rows</tbody></table>');
+        final actual = await explain(tester, '<table>${entry.value}</table>');
+        expect(actual, equals(expected));
+      });
+    }
+
+    testWidgets('renders TBODY table-header-group first', (tester) async {
+      await explain(
+        tester,
+        '<table><tbody><tr><td>A</td></tr></tbody>'
+        '<tbody style="display:table-header-group"><tr><td>B</td></tr></tbody>'
+        '</table>',
+      );
+      expect(topLeft(tester, 'B').dy, lessThan(topLeft(tester, 'A').dy));
+    });
+
+    for (final display in ['block', 'table-row', 'table-row-group']) {
+      testWidgets('renders CAPTION $display', (tester) async {
+        await explain(
+          tester,
+          '<table><caption style="display:$display">A</caption>'
+          '<tr><td>B</td></tr></table>',
+        );
+
+        expect(find.byType(HtmlTableCaption), findsOneWidget);
+        expect(topLeft(tester, 'A').dy, lessThan(topLeft(tester, 'B').dy));
+      });
+    }
+
+    testWidgets('hides TR via customStylesBuilder', (tester) async {
+      await explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          '<table><tr class="x"><td>A</td><td style="display:block">A</td></tr>'
+          '<tr><td>B</td></tr></table>',
+          customStylesBuilder: (e) =>
+              e.classes.contains('x') ? {'display': 'none'} : null,
+          key: helper.hwKey,
+        ),
+      );
+      expect(helper.findText('A'), findsNothing);
+      expect(helper.findText('B'), findsOneWidget);
+    });
+  });
+
   group('HtmlTable', () {
     group('_TableRenderObject setters', () {
       testWidgets('updates border', (WidgetTester tester) async {
