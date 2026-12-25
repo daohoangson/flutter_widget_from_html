@@ -1,3 +1,4 @@
+import 'package:csslib/visitor.dart' as css;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -38,6 +39,76 @@ void main() {
       for (var i = 0; i < 1000; i++) {
         parseDeclarations('padding: ${i + 2}px');
         expect(identical(parseDeclarations('padding: 1px'), first), isTrue);
+      }
+    });
+
+    for (final url in ['', 'a.png', '"a.png', 'data:image/png;base64,AA==']) {
+      test('parses unclosed url($url', () {
+        final declarations =
+            parseDeclarations('color: red; background: url($url');
+        final value = declarations.last.value;
+        expect(declarations, hasLength(2));
+        expect(
+          value,
+          isA<css.UriTerm>()
+              .having((v) => v.text, 'text', url.replaceAll('"', '')),
+        );
+      });
+    }
+
+    group('skips invalid declarations', () {
+      const cases = {
+        // values
+        'color: #': '',
+        'color: #;': '',
+        'width: [': '',
+        'color: var()': '',
+        'font-weight:; color: red': 'color: red',
+        'background: #; color: red': 'color: red',
+        'color: red; background: #': 'color: red',
+        'color: red; width: #; font-size: 1em': 'color: red; font-size: 1em',
+        'width: 99999999999999999999px; color: red': 'color: red',
+        'width: %; color: red': 'width:; color: red',
+        'width: 10px?; color: red': 'width: 10px; color: red',
+        'width; color: red': 'width:; color: red',
+        'width: ); color: #; font-size: 1em': 'width:; font-size: 1em',
+
+        // semicolons that do not end a declaration
+        'font-family: "a;b"; width: #': 'font-family: "a;b"',
+        r'font-family: "a\";b"; width: #': r'font-family: "a\";b"',
+        "font-family: 'a;b'; width: #": "font-family: 'a;b'",
+        r'width: #; font-family: a\;b; color: red':
+            r'font-family: a\;b; color: red',
+        'background: url(data:image/png;base64,AA==); width: #':
+            'background: url(data:image/png;base64,AA==)',
+        "background: url(it's.png); width: #; color: red":
+            "background: url(it's.png); color: red",
+        '/* a; b */ color: red; width: #': 'color: red',
+        "width: #; /* it's; */ color: red": 'color: red',
+        r'/* \*/ color: red; width: #': 'color: red',
+        '/*/*/ color: red; width: #': 'color: red',
+        'background: url(a\n;b); width: #; color: red':
+            'background: url(a\n;b); color: red',
+        'background: url("a)b;c"); width: #; color: red':
+            'background: url("a)b;c"); color: red',
+        'font-family: "/*"; width: #; color: red':
+            'font-family: "/*"; color: red',
+
+        // unclosed blocks and strings
+        'color: red; width: [; font-size: 1em': 'color: red',
+        'color: red; width: # #(1; font-size: 1em': 'color: red',
+        'width: # #; font-family: "a; color: red':
+            'font-family: "a; color: red',
+        'width: var() "a\n; color: red': 'color: red',
+      };
+
+      for (final entry in cases.entries) {
+        test(entry.key, () {
+          final actual = parseDeclarations(entry.key);
+          final expected = parseDeclarations(entry.value);
+          expect(actual.map(_toString), equals(expected.map(_toString)));
+          expect(identical(parseDeclarations(entry.key), actual), isTrue);
+        });
       }
     });
   });
@@ -88,6 +159,39 @@ void main() {
       );
     });
 
+    group('invalid inline style', () {
+      const styles = [
+        'color: #;',
+        'color: #',
+        'width: [',
+        'background: url(',
+        'background: url()',
+        'direction: url()',
+        'direction: url(a)',
+        'color: rgb([foo], 0, 0)',
+        'color: hsl([foo], 0%, 0%)',
+        'color: rgba(0, 0, 0, [foo])',
+        'max-lines: [foo]',
+        'padding-inline-start: [foo]',
+      ];
+
+      for (final style in styles) {
+        testWidgets(style, (tester) async {
+          final html = '<p>a</p><p style="$style">b</p><p>c</p>';
+          await helper.explain(tester, html);
+          for (final text in ['a', 'b', 'c']) {
+            expect(find.text(text, findRichText: true), findsOneWidget);
+          }
+        });
+      }
+
+      testWidgets('keeps valid declarations', (tester) async {
+        const html = 'a <span style="background: #; color: #F00">b</span> c';
+        final explained = await helper.explain(tester, html);
+        expect(explained, equals('[RichText:(:a (#FFFF0000:b)(: c))]'));
+      });
+    });
+
     testWidgets('renders again after rebuild', (tester) async {
       const html = '<p style="color: #0F0">a</p><p style="color: #0F0">b</p>';
       const expected = '[Column:children='
@@ -100,3 +204,6 @@ void main() {
     });
   });
 }
+
+String _toString(css.Declaration declaration) =>
+    '${declaration.property}: ${declaration.values.map((v) => v.span?.text)}';

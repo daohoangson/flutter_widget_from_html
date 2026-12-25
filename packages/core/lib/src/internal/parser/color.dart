@@ -17,7 +17,7 @@ CssColor? tryParseColor(css.Expression? expression) {
         if (params.length >= 3) {
           final param0 = params[0];
           final double? h;
-          if (param0 is css.NumberTerm) {
+          if (param0 is css.NumberTerm && param0 is! css.ItemTerm) {
             h = _parseColorHue(param0.number);
           } else if (param0 is css.AngleTerm) {
             h = _parseColorHue(param0.angle, param0.unit);
@@ -90,7 +90,7 @@ CssColor? tryParseColor(css.Expression? expression) {
 
 double? _parseColorAlpha(css.Expression expression) {
   final double? value;
-  if (expression is css.NumberTerm) {
+  if (expression is css.NumberTerm && expression is! css.ItemTerm) {
     value = expression.number.toDouble();
   } else if (expression is css.PercentageTerm) {
     value = expression.valueAsDouble;
@@ -127,7 +127,7 @@ double _parseColorHue(num number, [int? unit]) {
 
 int? _parseColorRgbElement(css.Expression expression) {
   final int? value;
-  if (expression is css.NumberTerm) {
+  if (expression is css.NumberTerm && expression is! css.ItemTerm) {
     value = expression.number.ceil();
   } else if (expression is css.PercentageTerm) {
     value = (expression.valueAsDouble * 255.0).ceil();
