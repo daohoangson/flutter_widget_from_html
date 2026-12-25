@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:fwfh_svg/fwfh_svg.dart';
@@ -44,6 +45,213 @@ Future<void> main() async {
         ']',
       ),
     );
+  });
+
+  group('SVG display', () {
+    const size = 'width="24px" height="24px"';
+    const viewBox = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"';
+    final svg = find.byType(SvgPicture);
+    final inline = find.ancestor(of: svg, matching: find.byType(RichText));
+
+    Future<Rect> getRect(WidgetTester tester, String html) async {
+      await tester.runAsync(() async {
+        await explain(tester, html);
+        await Future.delayed(const Duration(milliseconds: 10));
+      });
+      await tester.pumpAndSettle();
+      return tester.getRect(svg);
+    }
+
+    for (final style in [
+      '',
+      'vertical-align: top',
+      'vertical-align: middle',
+      'vertical-align: bottom',
+    ]) {
+      testWidgets('renders inline like IMG ($style)', (tester) async {
+        final base64 = base64Encode(utf8.encode('<svg $viewBox></svg>'));
+        final img = await getRect(
+          tester,
+          'Foo <img src="data:image/svg+xml;base64,$base64" $size '
+          'style="$style"> bar',
+        );
+        final actual = await getRect(
+          tester,
+          'Foo <svg $viewBox $size style="$style"></svg> bar',
+        );
+
+        expect(actual, equals(img));
+        expect(actual.left, greaterThan(0));
+      });
+    }
+
+    for (final entry in {
+      size: const Size(24, 24),
+      'width="48px"': const Size(48, 48),
+      'height="48px"': const Size(48, 48),
+      'width="800px" height="200px"': const Size(800, 800),
+      'width="50%"': const Size(400, 400),
+      'style="width: 3em"': const Size(30, 30),
+      'width="24px" height="24px" style="width: 48px; height: 48px"':
+          const Size(48, 48),
+      '': const Size(24, 24),
+    }.entries) {
+      testWidgets('keeps block size (${entry.key})', (tester) async {
+        final html = 'Foo <svg $viewBox ${entry.key}></svg> bar';
+        final rect = await getRect(tester, html);
+        expect(rect.size, equals(entry.value));
+        expect(inline, findsOneWidget);
+      });
+    }
+
+    for (final display in ['inline', 'inline-block', 'inline-flex']) {
+      testWidgets('renders $display', (tester) async {
+        final style = 'style="display: $display"';
+        await getRect(tester, 'Foo <svg $viewBox $size $style></svg> bar');
+        expect(inline, findsOneWidget);
+      });
+    }
+
+    for (final display in ['block', 'flex', 'grid', 'table']) {
+      testWidgets('renders $display on its own line', (tester) async {
+        final style = 'style="display: $display"';
+        final html = 'Foo <svg $viewBox $size $style></svg> bar';
+        final rect = await getRect(tester, html);
+        expect(rect.left, isZero);
+        expect(rect.size, equals(const Size(24, 24)));
+        expect(inline, findsNothing);
+      });
+    }
+
+    testWidgets('renders block via customStylesBuilder', (tester) async {
+      await core.explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          'Foo <svg $viewBox $size></svg> bar',
+          customStylesBuilder: (element) =>
+              element.localName == 'svg' ? {'display': 'block'} : null,
+          factoryBuilder: () => _GoldenDisallowFactory(),
+          key: core.hwKey,
+        ),
+      );
+      expect(svg, findsOneWidget);
+      expect(inline, findsNothing);
+    });
+
+    testWidgets('skips display: none', (tester) async {
+      const style = 'style="display: none"';
+      await explain(tester, 'Foo <svg $viewBox $size $style></svg> bar');
+      expect(svg, findsNothing);
+    });
+
+    for (final entry in {
+      '<svg $viewBox $size></svg>': findsNothing,
+      '<a href="url"> <svg $viewBox $size></svg> </a>': findsNothing,
+      '<a href="url"><svg $viewBox $size></svg> bar</a>': findsOneWidget,
+      '<a href="url"><svg $viewBox $size></svg><i></i></a>': findsOneWidget,
+    }.entries) {
+      testWidgets('renders flex item ${entry.key}', (tester) async {
+        await explain(
+          tester,
+          '<div style="display: flex; gap: 10px">'
+          '${entry.key}<span>Foo</span></div>',
+        );
+        expect(svg, findsOneWidget);
+        expect(inline, entry.value);
+      });
+    }
+
+    testWidgets('renders in a narrow table cell', (tester) async {
+      final html = '<table><tr><td width="100">Foo <svg $viewBox $size></svg>'
+          '</td><td>${'Foo bar ' * 50}</td></tr></table>';
+      final rect = await getRect(tester, html);
+      expect(rect.size, equals(const Size(24, 24)));
+      expect(inline, findsOneWidget);
+    });
+
+    for (final style in ['', 'border: 1px solid red']) {
+      testWidgets('renders in IntrinsicWidth ($style)', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: IntrinsicWidth(
+                child: HtmlWidget(
+                  'Foo <svg $viewBox $size style="$style"></svg> bar',
+                  factoryBuilder: () => _GoldenDisallowFactory(),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getSize(svg), equals(const Size(24, 24)));
+        expect(inline, findsOneWidget);
+      });
+    }
+
+    testWidgets('does not render SVG contents as HTML', (tester) async {
+      await explain(
+        tester,
+        'Foo <svg $viewBox $size><title>1</title><style>.a{}</style>'
+        '<text id="a">2</text>3</svg> bar',
+      );
+      expect(inline, findsOneWidget);
+      expect(
+        find.textContaining(RegExp('[123]'), findRichText: true),
+        findsNothing,
+      );
+    });
+
+    for (final child in [
+      '<svg width="12px" height="12px"></svg>',
+      '<g style="display: inline-block">1</g>',
+      '<g style="display: block">1</g>',
+    ]) {
+      testWidgets('renders the outer SVG of $child', (tester) async {
+        final html = 'Foo <svg $viewBox $size>$child</svg> bar';
+        final rect = await getRect(tester, html);
+        expect(rect.size, equals(const Size(24, 24)));
+        expect(inline, findsOneWidget);
+      });
+    }
+
+    testWidgets('renders SVG instead of its custom child', (tester) async {
+      await core.explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          'Foo <svg $viewBox $size><a></a></svg> bar',
+          customWidgetBuilder: (element) => element.localName == 'a'
+              ? const InlineCustomWidget(child: Text('1'))
+              : null,
+          factoryBuilder: () => _GoldenDisallowFactory(),
+          key: core.hwKey,
+        ),
+      );
+      expect(svg, findsOneWidget);
+      expect(find.text('1'), findsNothing);
+    });
+
+    testWidgets('triggers onTapUrl', (tester) async {
+      final urls = <String>[];
+      await core.explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          'Foo <a href="url"><svg $viewBox $size></svg></a> bar',
+          factoryBuilder: () => _GoldenDisallowFactory(),
+          key: core.hwKey,
+          onTapUrl: (url) {
+            urls.add(url);
+            return true;
+          },
+        ),
+      );
+      expect(inline, findsOneWidget);
+
+      await tester.tap(svg, warnIfMissed: false);
+      expect(urls, equals(['url']));
+    });
   });
 
   group('IMG', () {
