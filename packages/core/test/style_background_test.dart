@@ -7,7 +7,19 @@ import 'package:flutter_widget_from_html_core/src/internal/core_ops.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:mocktail_image_network/mocktail_image_network.dart';
 
-import '_.dart';
+import '_.dart' as helper;
+import '_.dart' hide explain;
+
+Future<String> explain(WidgetTester tester, String html) async {
+  final explained = await helper.explain(tester, html);
+  addTearDown(() async {
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  });
+  return explained;
+}
 
 Future<void> main() async {
   await loadAppFonts();

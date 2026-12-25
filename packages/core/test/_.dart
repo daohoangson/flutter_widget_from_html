@@ -37,6 +37,10 @@ Future<String> explain(
   bool useExplainer = true,
 }) async {
   assert((html == null) != (hw == null));
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    clearImageCache();
+  });
   key ??= hwKey;
   hw ??= HtmlWidget(
     html!,
@@ -80,6 +84,11 @@ Future<String> explain(
     key: key,
     useExplainer: useExplainer,
   );
+}
+
+void clearImageCache() {
+  imageCache.clear();
+  imageCache.clearLiveImages();
 }
 
 Future<String> explainWithoutPumping({

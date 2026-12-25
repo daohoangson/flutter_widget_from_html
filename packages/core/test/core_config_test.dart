@@ -622,6 +622,7 @@ void main() {
 
     testWidgets('renders ListView with ScrollController', (tester) async {
       final controller = ScrollController();
+      addTearDown(controller.dispose);
       final renderMode = ListViewMode(controller: controller);
       final html =
           '${'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' * 999}'
