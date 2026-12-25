@@ -138,10 +138,13 @@ mixin WebViewFactory on WidgetFactory {
               }
 
               final a = meta.element.attributes;
-              final dataSrc = a[kAttributeIframeDataSrc];
-              final srcAttr = a[kAttributeIframeSrc];
-              final src = urlFull(
-                  (srcAttr?.isNotEmpty == true) ? srcAttr! : (dataSrc ?? ''));
+              final dataSrc = urlFull(a[kAttributeIframeDataSrc] ?? '');
+              final srcAttr = a[kAttributeIframeSrc] ?? '';
+              final srcIsPlaceholder = srcAttr.isEmpty ||
+                  srcAttr == 'about:blank' ||
+                  srcAttr.startsWith('data:');
+              final src =
+                  (srcIsPlaceholder ? dataSrc : null) ?? urlFull(srcAttr);
               if (src == null) {
                 return widgets;
               }
