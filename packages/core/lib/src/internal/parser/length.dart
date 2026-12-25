@@ -16,7 +16,7 @@ CssLength? tryParseCssLength(css.Expression? expression) {
         return CssLength(number);
     }
   } else if (expression is css.LiteralTerm) {
-    if (expression is css.NumberTerm) {
+    if (expression is css.NumberTerm && expression is! css.ItemTerm) {
       if (expression.number == 0) {
         return CssLength.zero;
       }
