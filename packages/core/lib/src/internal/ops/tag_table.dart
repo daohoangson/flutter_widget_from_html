@@ -156,6 +156,9 @@ class TagTable {
     final data = tableTree.tableData;
     final rowStartOffset = data.rows;
     final rowSpanMax = group.rows.length;
+    final isCollapsed = tableTree.getStyle(kCssBorderCollapse)?.term ==
+        kCssBorderCollapseCollapse;
+    final tableBorder = tryParseBorder(tableTree);
 
     for (var i = 0; i < group.rows.length; i++) {
       final row = group.rows[i];
@@ -190,14 +193,37 @@ class TagTable {
         final cellTree = cell.tree;
         final cssBorderParsed = tryParseBorder(cellTree);
         final cssBorder = cssBorderParsed.inherit
-            ? tryParseBorder(tableTree).copyFrom(cssBorderParsed)
+            ? tableBorder.copyFrom(cssBorderParsed)
             : cssBorderParsed;
+        data.borders[builderIndex] = (context) {
+          final resolved = cellTree.inheritanceResolvers.resolve(context);
+          // rounded borders cannot be shared
+          return cssBorder.getBorderRadius(resolved) == null
+              ? cssBorder.getBorder(resolved)
+              : null;
+        };
 
         data.builders.add((context) {
           Widget? child = cell.child;
 
           final resolved = cellTree.inheritanceResolvers.resolve(context);
-          final border = cssBorder.getBorder(resolved);
+          var border = cssBorder.getBorder(resolved);
+          if (isCollapsed) {
+            final tableResolved =
+                tableTree.inheritanceResolvers.resolve(context);
+            if (tableBorder.getBorder(tableResolved) == null) {
+              final collapsed = data.collapseBorder(
+                context,
+                builderIndex,
+                columnSpan: min(columnSpan, data.columns - columnStart),
+                columnStart: columnStart,
+                isRtl: tableResolved.directionOrLtr == TextDirection.rtl,
+                rowSpan: rowSpan,
+                rowStart: rowStart,
+              );
+              border = collapsed ?? border;
+            }
+          }
           if (border != null) {
             child = wf.buildPadding(cellTree, cell.child, border.dimensions);
           }
@@ -502,6 +528,7 @@ class _TagTableData {
   final footer = _TagTableRowGroup(kCssDisplayTableFooterGroup);
   final header = _TagTableRowGroup(kCssDisplayTableHeaderGroup);
 
+  final borders = <int, Border? Function(BuildContext context)>{};
   final builders = <HtmlTableCell? Function(BuildContext context)>[];
   final cells = <int, Map<int, int>>{};
   int columns = 0;
@@ -514,6 +541,58 @@ class _TagTableData {
     final body = _TagTableRowGroup(kCssDisplayTableRowGroup);
     bodies.add(body);
     return body;
+  }
+
+  /// Removes the border sides that adjacent cells render already.
+  ///
+  /// The wider border wins, then the one closer to the top / start.
+  ///
+  /// https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+  Border? collapseBorder(
+    BuildContext context,
+    int builderIndex, {
+    required int columnSpan,
+    required int columnStart,
+    required bool isRtl,
+    required int rowSpan,
+    required int rowStart,
+  }) {
+    final border = borders[builderIndex]?.call(context);
+    if (border == null) {
+      return null;
+    }
+
+    double width(int row, int column, BorderSide Function(Border) side) {
+      final adjacent = borders[cells[row]?[column]]?.call(context);
+      return adjacent != null ? side(adjacent).width : 0.0;
+    }
+
+    BorderSide start(Border b) => isRtl ? b.right : b.left;
+    BorderSide end(Border b) => isRtl ? b.left : b.right;
+
+    // a side can only be removed if all adjacent cells render theirs
+    var above = double.infinity;
+    var below = double.infinity;
+    for (var c = columnStart; c < columnStart + columnSpan; c++) {
+      above = min(above, width(rowStart - 1, c, (b) => b.bottom));
+      below = min(below, width(rowStart + rowSpan, c, (b) => b.top));
+    }
+    var before = double.infinity;
+    var after = double.infinity;
+    for (var r = rowStart; r < rowStart + rowSpan; r++) {
+      before = min(before, width(r, columnStart - 1, end));
+      after = min(after, width(r, columnStart + columnSpan, start));
+    }
+
+    final startSide =
+        before >= start(border).width ? BorderSide.none : start(border);
+    final endSide = after > end(border).width ? BorderSide.none : end(border);
+    return Border(
+      bottom: below > border.bottom.width ? BorderSide.none : border.bottom,
+      left: isRtl ? endSide : startSide,
+      right: isRtl ? startSide : endSide,
+      top: above >= border.top.width ? BorderSide.none : border.top,
+    );
   }
 }
 
