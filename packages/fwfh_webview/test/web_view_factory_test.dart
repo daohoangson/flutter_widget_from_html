@@ -354,6 +354,15 @@ void main() {
       expect(explained, contains('url=$src,'));
     });
 
+    for (final placeholder in ['DATA:text/html,placeholder', 'ABOUT:blank']) {
+      testWidgets('falls back to data-src when src is $placeholder',
+          (tester) async {
+        final html = '<iframe data-src="$src" src="$placeholder"></iframe>';
+        final explained = await explain(tester, html);
+        expect(explained, contains('url=$src,'));
+      });
+    }
+
     testWidgets('uses about:blank src when data-src is missing',
         (tester) async {
       const html = '<iframe src="about:blank"></iframe>';
