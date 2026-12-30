@@ -1412,6 +1412,52 @@ void main() {
         ),
       );
     });
+
+    testWidgets('renders normal', (WidgetTester tester) async {
+      const html = '<b>Foo <span style="font-weight: normal">bar</span></b>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:(+b:Foo )(:bar))]'));
+    });
+
+    testWidgets('renders normal over tag style', (WidgetTester tester) async {
+      const html = '<b style="font-weight: normal">Foo <b>bar</b></b>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:(:Foo )(+b:bar))]'));
+    });
+
+    testWidgets('renders bolder', (WidgetTester tester) async {
+      const html = '<span style="font-weight: 300">a'
+          '<span style="font-weight: bolder">b'
+          '<span style="font-weight: bolder">c'
+          '<span style="font-weight: bolder">d'
+          '<span style="font-weight: bolder">e'
+          '</span></span></span></span></span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals('[RichText:(:(+w2:a)(:b)(+b:c)(+w8:d)(+w8:e))]'),
+      );
+    });
+
+    testWidgets('renders lighter', (WidgetTester tester) async {
+      const html = '<span style="font-weight: 900">a'
+          '<span style="font-weight: lighter">b'
+          '<span style="font-weight: lighter">c'
+          '<span style="font-weight: lighter">d'
+          '<span style="font-weight: lighter">e'
+          '</span></span></span></span></span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals('[RichText:(:(+w8:a)(+b:b)(:c)(+w0:d)(+w0:e))]'),
+      );
+    });
+
+    testWidgets('renders bolder in plain text', (WidgetTester tester) async {
+      const html = 'Foo <span style="font-weight: bolder">bar</span>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:Foo (+b:bar))]'));
+    });
   });
 
   group('text-overflow', () {

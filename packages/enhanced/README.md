@@ -212,7 +212,7 @@ These tags and their contents will be ignored:
 - font-family
 - font-size: absolute (`xx-small` through `xxx-large`), relative (`larger`, `smaller`) or values in `em`, `%`, `pt` and `px`
 - font-style: italic/normal
-- font-weight: bold/normal/100..900
+- font-weight: bold/normal/bolder/lighter/100..900
 - line-height: `normal`, number or value in `em`, `%`, `pt` and `px`
 - margin: 4 values, 3 values, 2 values or 1 value in `em`, `pt` and `px`
   - margin-top, margin-right, margin-bottom, margin-left
