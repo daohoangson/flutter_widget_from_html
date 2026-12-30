@@ -131,6 +131,34 @@ InheritedProperties fontWeight(InheritedProperties resolving, FontWeight v) =>
       ),
     );
 
+/// Resolves `bolder` and `lighter` against the weight of the parent element.
+///
+/// https://www.w3.org/TR/css-fonts-4/#relative-weights
+InheritedProperties fontWeightRelative(
+  InheritedProperties resolving,
+  String v,
+) {
+  final parent = resolving.parent?.get<TextStyle>()?.fontWeight;
+  final weight = (parent ?? FontWeight.normal).value;
+
+  final FontWeight value;
+  if (v == kCssFontWeightBolder) {
+    value = weight < 350
+        ? FontWeight.w400
+        : weight < 550
+            ? FontWeight.w700
+            : FontWeight.w900;
+  } else {
+    value = weight < 550
+        ? FontWeight.w100
+        : weight < 750
+            ? FontWeight.w400
+            : FontWeight.w700;
+  }
+
+  return fontWeight(resolving, value);
+}
+
 InheritedProperties lineHeight(
   InheritedProperties resolving,
   css.Expression expression,
@@ -230,9 +258,11 @@ FontWeight? fontWeightTryParse(css.Expression expression) {
       }
     }
 
-    switch (expression.valueAsString) {
+    switch (expression.valueAsString.toLowerCase()) {
       case kCssFontWeightBold:
         return FontWeight.bold;
+      case kCssFontWeightNormal:
+        return FontWeight.normal;
     }
   }
 

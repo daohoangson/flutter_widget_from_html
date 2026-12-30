@@ -1071,6 +1071,13 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
             value != null ? text_ops.fontWeightTryParse(value) : null;
         if (fontWeight != null) {
           tree.inherit(text_ops.fontWeight, fontWeight);
+        } else {
+          switch (style.term?.toLowerCase()) {
+            case kCssFontWeightBolder:
+              tree.inherit(text_ops.fontWeightRelative, kCssFontWeightBolder);
+            case kCssFontWeightLighter:
+              tree.inherit(text_ops.fontWeightRelative, kCssFontWeightLighter);
+          }
         }
 
       case kCssHeight:
