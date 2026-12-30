@@ -19,13 +19,19 @@ const kCssFontSizeXxSmall = 'xx-small';
 const kCssFontSizeLarger = 'larger';
 const kCssFontSizeSmaller = 'smaller';
 const kCssFontSizes = {
-  '1': kCssFontSizeXxSmall,
-  '2': kCssFontSizeXSmall,
-  '3': kCssFontSizeSmall,
-  '4': kCssFontSizeMedium,
-  '5': kCssFontSizeLarge,
-  '6': kCssFontSizeXLarge,
-  '7': kCssFontSizeXxLarge,
+  '1': kCssFontSizeXSmall,
+  '2': kCssFontSizeSmall,
+  '3': kCssFontSizeMedium,
+  '4': kCssFontSizeLarge,
+  '5': kCssFontSizeXLarge,
+  '6': kCssFontSizeXxLarge,
+  '7': kCssFontSizeXxxLarge,
+  '-2': kCssFontSizeXSmall,
+  '-1': kCssFontSizeSmall,
+  '+1': kCssFontSizeLarge,
+  '+2': kCssFontSizeXLarge,
+  '+3': kCssFontSizeXxLarge,
+  '+4': kCssFontSizeXxxLarge,
 };
 
 const kCssFontStyle = 'font-style';
