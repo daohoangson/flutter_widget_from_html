@@ -258,7 +258,7 @@ FontWeight? fontWeightTryParse(css.Expression expression) {
       }
     }
 
-    switch (expression.valueAsString) {
+    switch (expression.valueAsString.toLowerCase()) {
       case kCssFontWeightBold:
         return FontWeight.bold;
       case kCssFontWeightNormal:

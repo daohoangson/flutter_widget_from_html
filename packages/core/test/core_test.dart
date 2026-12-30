@@ -1425,6 +1425,21 @@ void main() {
       expect(explained, equals('[RichText:(:(:Foo )(+b:bar))]'));
     });
 
+    testWidgets('renders uppercase normal over tag style', (tester) async {
+      const html = '<b style="font-weight: NORMAL">Foo</b>';
+      expect(await explain(tester, html), '[RichText:(:Foo)]');
+    });
+
+    testWidgets('renders uppercase bolder', (tester) async {
+      const html = '<span style="font-weight: BOLDER">Foo</span>';
+      expect(await explain(tester, html), '[RichText:(+b:Foo)]');
+    });
+
+    testWidgets('renders uppercase lighter over tag style', (tester) async {
+      const html = '<b style="font-weight: LIGHTER">Foo</b>';
+      expect(await explain(tester, html), '[RichText:(+w0:Foo)]');
+    });
+
     testWidgets('renders bolder', (WidgetTester tester) async {
       const html = '<span style="font-weight: 300">a'
           '<span style="font-weight: bolder">b'
