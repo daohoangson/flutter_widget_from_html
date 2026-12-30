@@ -185,6 +185,16 @@ void main() {
         });
       }
 
+      for (final width in ['[)', 'calc(]', 'calc(}']) {
+        testWidgets('ignores declarations after mismatched $width',
+            (tester) async {
+          final html = 'a <span style="color: blue; width: $width; color: red">'
+              'b</span> c';
+          final explained = await helper.explain(tester, html);
+          expect(explained, equals('[RichText:(:a (#FF0000FF:b)(: c))]'));
+        });
+      }
+
       testWidgets('keeps valid declarations', (tester) async {
         const html = 'a <span style="background: #; color: #F00">b</span> c';
         final explained = await helper.explain(tester, html);

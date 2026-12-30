@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:csslib/parser.dart' as css;
 import 'package:csslib/visitor.dart' as css;
 
@@ -60,7 +58,7 @@ final _tokenRegExp =
 Iterable<String> _split(String declarations) sync* {
   String? closing;
   var commentEnd = 0;
-  var depth = 0;
+  final brackets = <String>[];
   var start = 0;
   for (final match in _tokenRegExp.allMatches(declarations)) {
     if (match.start < commentEnd) {
@@ -83,11 +81,17 @@ Iterable<String> _split(String declarations) sync* {
         closing = token;
       case 'url(':
         closing = ')';
-      case '(' || '[' || '{':
-        depth++;
+      case '(':
+        brackets.add(')');
+      case '[':
+        brackets.add(']');
+      case '{':
+        brackets.add('}');
       case ')' || ']' || '}':
-        depth = max(0, depth - 1);
-      case ';' when depth == 0:
+        if (brackets.isNotEmpty && brackets.last == token) {
+          brackets.removeLast();
+        }
+      case ';' when brackets.isEmpty:
         yield declarations.substring(start, match.start);
         start = match.end;
     }
