@@ -1048,50 +1048,89 @@ void main() {
       testWidgets('renders 7', (WidgetTester tester) async {
         const html = '<font size="7">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@20.0:Foo)]'));
+        expect(explained, equals('[RichText:(@30.0:Foo)]'));
       });
 
       testWidgets('renders 6', (WidgetTester tester) async {
         const html = '<font size="6">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@15.0:Foo)]'));
+        expect(explained, equals('[RichText:(@20.0:Foo)]'));
       });
 
       testWidgets('renders 5', (WidgetTester tester) async {
         const html = '<font size="5">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@11.3:Foo)]'));
+        expect(explained, equals('[RichText:(@15.0:Foo)]'));
       });
 
       testWidgets('renders 4', (WidgetTester tester) async {
         const html = '<font size="4">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(:Foo)]'));
+        expect(explained, equals('[RichText:(@11.3:Foo)]'));
       });
 
       testWidgets('renders 3', (WidgetTester tester) async {
         const html = '<font size="3">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@8.1:Foo)]'));
+        expect(explained, equals('[RichText:(:Foo)]'));
       });
 
       testWidgets('renders 2', (WidgetTester tester) async {
         const html = '<font size="2">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@6.3:Foo)]'));
+        expect(explained, equals('[RichText:(@8.1:Foo)]'));
       });
 
       testWidgets('renders 1', (WidgetTester tester) async {
         const html = '<font size="1">Foo</font>';
         final explained = await explain(tester, html);
-        expect(explained, equals('[RichText:(@5.6:Foo)]'));
+        expect(explained, equals('[RichText:(@6.3:Foo)]'));
       });
+
+      testWidgets('renders +1', (WidgetTester tester) async {
+        const html = '<font size="+1">Foo</font>';
+        final explained = await explain(tester, html);
+        expect(explained, equals('[RichText:(@11.3:Foo)]'));
+      });
+
+      testWidgets('renders -1', (WidgetTester tester) async {
+        const html = '<font size="-1">Foo</font>';
+        final explained = await explain(tester, html);
+        expect(explained, equals('[RichText:(@8.1:Foo)]'));
+      });
+
+      const legacySizes = {
+        '0': '@6.3',
+        '8': '@30.0',
+        '+0': '',
+        '-0': '',
+        '-3': '@6.3',
+        '+5': '@30.0',
+        '03': '',
+        ' 4 ': '@11.3',
+        '4foo': '@11.3',
+        '999999999999999999999999999999': '@30.0',
+        '-999999999999999999999999999999': '@6.3',
+        '+000000000000000000000000000002': '@15.0',
+        '': '@23.0',
+        'xyz': '@23.0',
+        '+ 2': '@23.0',
+        '\u00a04': '@23.0',
+      };
+      for (final entry in legacySizes.entries) {
+        testWidgets('parses legacy size "${entry.key}"', (tester) async {
+          final html = '<span style="font-size: 23px">'
+              '<font size="${entry.key}">Foo</font></span>';
+          final explained = await explain(tester, html);
+          expect(explained, equals('[RichText:(${entry.value}:Foo)]'));
+        });
+      }
     });
 
     testWidgets('renders all attributes', (WidgetTester tester) async {
       const html = '<font color="#00F" face="Monospace" size="7">Foo</font>';
       final e = await explain(tester, html);
-      expect(e, equals('[RichText:(#FF0000FF+font=Monospace@20.0:Foo)]'));
+      expect(e, equals('[RichText:(#FF0000FF+font=Monospace@30.0:Foo)]'));
     });
   });
 
