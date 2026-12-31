@@ -109,4 +109,5 @@ class Late {
   static const displayInlineBlock = anchor + _step;
   static const tagSummary = displayInlineBlock + _step;
   static const displayNone = tagSummary + _step;
+  static const tagTableNonCell = displayNone + _step;
 }

@@ -89,6 +89,8 @@ class StyleVerticalAlign {
         priority: BoxModel.verticalAlign,
       );
 
+  static void skip(BuildTree tree) => _skipBuilding[tree] = true;
+
   Widget? _buildPaddedAlign(
     BuildContext context,
     BuildTree tree,
