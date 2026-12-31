@@ -21,6 +21,7 @@ String? webViewExplainer(helper.Explainer parent, Widget widget) {
     final mediaPlaybackAlwaysAllow = widget.mediaPlaybackAlwaysAllow
         ? ',mediaPlaybackAlwaysAllow=${widget.mediaPlaybackAlwaysAllow}'
         : '';
+    final referer = widget.referer != null ? ',referer=${widget.referer}' : '';
     final unsupportedWorkaroundForIssue37 =
         !widget.unsupportedWorkaroundForIssue37
             ? ',unsupportedWorkaroundForIssue37='
@@ -39,6 +40,7 @@ String? webViewExplainer(helper.Explainer parent, Widget widget) {
         '$gestureRecognizers'
         "${!widget.js ? ',js=${widget.js}' : ''}"
         '$mediaPlaybackAlwaysAllow'
+        '$referer'
         '$unsupportedWorkaroundForIssue37'
         '$userAgent'
         ']';

@@ -39,6 +39,7 @@ HtmlWidget(
 class MyWidgetFactory extends WidgetFactory with WebViewFactory {
   // optional: override getter to configure how WebViews are built
   bool get webViewMediaPlaybackAlwaysAllow => true;
+  String? get webViewReferer => 'https://com.example.app';
   String? get webViewUserAgent => 'My app';
 }
 ```
@@ -56,6 +57,7 @@ Configurable getters:
 | webViewMediaPlaybackAlwaysAllow        | bool     | false   |
 | webViewOnAndroidHideCustomWidget       | Function | null    |
 | webViewOnAndroidShowCustomWidget       | Function | null    |
+| webViewReferer                         | String?  | null    |
 | webViewUnsupportedWorkaroundForIssue37 | bool     | true    |
 | webViewUserAgent                       | String?  | null    |
 
@@ -65,3 +67,11 @@ Supported IFRAME attributes:
 - width, height
 - sandbox
   - allow-scripts
+
+### YouTube error 153
+
+YouTube shows error 153 on Android and iOS when the request has no `Referer` header.
+Override `webViewReferer` to return `https://<app ID>`:
+
+- Replace `com.example.app` in the example above with your own app ID: the application ID on Android, the bundle ID on iOS. Return a different value for each platform if they are not the same.
+- The value is sent to the website of every IFRAME. Websites that they redirect to may receive it too.

@@ -37,6 +37,9 @@ mixin WebViewFactory on WidgetFactory {
   /// {@macro web_view.onAndroidShowCustomWidget}
   void Function(Widget widget)? get webViewOnAndroidShowCustomWidget => null;
 
+  /// {@macro web_view.referer}
+  String? get webViewReferer => null;
+
   /// {@macro web_view.unsupportedWorkaroundForIssue37}
   bool get webViewUnsupportedWorkaroundForIssue37 => true;
 
@@ -87,6 +90,7 @@ mixin WebViewFactory on WidgetFactory {
       materialThemeMode: materialThemeMode,
       onAndroidHideCustomWidget: webViewOnAndroidHideCustomWidget,
       onAndroidShowCustomWidget: webViewOnAndroidShowCustomWidget,
+      referer: webViewReferer,
       unsupportedWorkaroundForIssue37: webViewUnsupportedWorkaroundForIssue37,
       userAgent: webViewUserAgent,
     );

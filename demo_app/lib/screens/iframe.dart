@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 
@@ -81,4 +82,9 @@ class _WidgetFactory extends WidgetFactory {
     required this.webView,
     required this.webViewJs,
   });
+
+  @override
+  String? get webViewReferer => defaultTargetPlatform == TargetPlatform.iOS
+      ? 'https://dev.fwfh.demoapp'
+      : 'https://dev.fwfh.demo_app';
 }

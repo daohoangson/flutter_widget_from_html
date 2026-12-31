@@ -427,6 +427,153 @@ void main() {
     expect(observer.lastRoute, isA<material_ui.MaterialPageRoute<void>>());
   });
 
+  group('referer', () {
+    const url = 'http://domain.com';
+    const aspectRatio = 16 / 9;
+    const referer = 'https://com.example.app';
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      group(platform.name, () {
+        testWidgets('renders without value', (WidgetTester tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          runApp(const WebView(url, aspectRatio: aspectRatio));
+          expect(FakeWebViewController.instance?.headers, isEmpty);
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets('renders string', (WidgetTester tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          runApp(
+            const WebView(url, aspectRatio: aspectRatio, referer: referer),
+          );
+          expect(
+            FakeWebViewController.instance?.headers,
+            equals({'Referer': referer}),
+          );
+          debugDefaultTargetPlatformOverride = null;
+        });
+      });
+    }
+
+    testWidgets('keeps value as is', (WidgetTester tester) async {
+      runApp(
+        const WebView(
+          url,
+          aspectRatio: aspectRatio,
+          referer: 'Com.Example.App',
+        ),
+      );
+      expect(
+        FakeWebViewController.instance?.headers,
+        equals({'Referer': 'Com.Example.App'}),
+      );
+    });
+
+    group('redirect', () {
+      const url2 = 'http://domain.com/2';
+
+      Future<NavigationDecision?> redirect(
+        WidgetTester tester, {
+        bool Function(String)? interceptNavigationRequest,
+        bool pageFinished = false,
+        String? referer,
+      }) async {
+        runApp(
+          WebView(
+            url,
+            aspectRatio: aspectRatio,
+            interceptNavigationRequest:
+                interceptNavigationRequest ?? (_) => false,
+            referer: referer,
+          ),
+        );
+        if (pageFinished) {
+          await tester.pumpAndSettle();
+        }
+
+        return await FakeWebViewController.instance
+            ?.onNavigationRequest(url: url2, isMainFrame: true);
+      }
+
+      testWidgets('reloads with referer (Android)', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final decision = await redirect(tester, referer: referer);
+        expect(decision, equals(NavigationDecision.prevent));
+        expect(FakeWebViewController.instance?.urls, equals([url, url2]));
+        expect(
+          FakeWebViewController.instance?.headers,
+          equals({'Referer': referer}),
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('reloads with referer twice (Android)', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const url3 = 'http://domain.com/3';
+        final navigationRequestUrls = <String>[];
+        await redirect(
+          tester,
+          interceptNavigationRequest: (url) {
+            navigationRequestUrls.add(url);
+            return true;
+          },
+          referer: referer,
+        );
+
+        // Android reports the prevented url as finished, without starting it
+        FakeWebViewController.instance?.onPageFinished(url2);
+        final decision = await FakeWebViewController.instance
+            ?.onNavigationRequest(url: url3, isMainFrame: true);
+
+        expect(navigationRequestUrls, equals([]));
+        expect(decision, equals(NavigationDecision.prevent));
+        expect(
+          FakeWebViewController.instance?.urls,
+          equals([url, url2, url3]),
+        );
+        expect(
+          FakeWebViewController.instance?.headers,
+          equals({'Referer': referer}),
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('navigates (iOS)', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final decision = await redirect(tester, referer: referer);
+        expect(decision, equals(NavigationDecision.navigate));
+        expect(FakeWebViewController.instance?.urls, equals([url]));
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('navigates without referer (Android)', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final decision = await redirect(tester);
+        expect(decision, equals(NavigationDecision.navigate));
+        expect(FakeWebViewController.instance?.urls, equals([url]));
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('triggers callback after page finished', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final navigationRequestUrls = <String>[];
+        final decision = await redirect(
+          tester,
+          interceptNavigationRequest: (url) {
+            navigationRequestUrls.add(url);
+            return true;
+          },
+          pageFinished: true,
+          referer: referer,
+        );
+        expect(decision, equals(NavigationDecision.prevent));
+        expect(navigationRequestUrls, equals([url2]));
+        expect(FakeWebViewController.instance?.urls, equals([url]));
+        debugDefaultTargetPlatformOverride = null;
+      });
+    });
+  });
+
   group('unsupportedWorkaroundForIssue37', () {
     testWidgets('reloads on pause', (WidgetTester tester) async {
       const html = 'reloads on pause';

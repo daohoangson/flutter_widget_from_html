@@ -26,4 +26,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class MyWidgetFactory extends WidgetFactory with WebViewFactory {}
+class MyWidgetFactory extends WidgetFactory with WebViewFactory {
+  @override
+  String? get webViewReferer => 'https://com.example.app';
+}

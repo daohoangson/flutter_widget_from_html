@@ -40,6 +40,7 @@ abstract class FakeWebViewController extends PlatformWebViewController {
   OnHideCustomWidgetCallback? androidOnHideCustomWidget;
   OnShowCustomWidgetCallback? androidOnShowCustomWidget;
   bool? debuggingEnabled;
+  Map<String, String>? headers;
   JavaScriptMode? javaScriptMode;
   String? userAgent;
 
@@ -63,6 +64,8 @@ abstract class FakeWebViewController extends PlatformWebViewController {
     return _handler?._onNavigationRequest?.call(req);
   }
 
+  void onPageFinished(String url) => _handler?._onPageFinished?.call(url);
+
   @override
   Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async {
     _channels[params.name] = params;
@@ -75,6 +78,7 @@ abstract class FakeWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
+    headers = params.headers;
     final uri = params.uri;
     const queryParam = 'loadRequest';
     if (uri.queryParameters[queryParam] == 'error') {
@@ -145,7 +149,8 @@ abstract class FakeWebViewController extends PlatformWebViewController {
           }
         }
 
-        _handler?._onPageFinished?.call(uri.toString());
+        _handler?._onPageStarted?.call(uri.toString());
+        onPageFinished(uri.toString());
       },
     );
   }
@@ -252,6 +257,7 @@ class __FakeWebKitWebViewController extends FakeWebViewController
 class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   NavigationRequestCallback? _onNavigationRequest;
   PageEventCallback? _onPageFinished;
+  PageEventCallback? _onPageStarted;
 
   _FakeNavigationDelegate(super.params) : super.implementation();
 
@@ -265,6 +271,11 @@ class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {
     _onPageFinished = onPageFinished;
+  }
+
+  @override
+  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async {
+    _onPageStarted = onPageStarted;
   }
 }
 
