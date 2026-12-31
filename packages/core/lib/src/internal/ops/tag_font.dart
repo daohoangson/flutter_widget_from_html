@@ -34,6 +34,9 @@ const kCssFontStyleNormal = 'normal';
 
 const kCssFontWeight = 'font-weight';
 const kCssFontWeightBold = 'bold';
+const kCssFontWeightBolder = 'bolder';
+const kCssFontWeightLighter = 'lighter';
+const kCssFontWeightNormal = 'normal';
 
 extension TagFont on WidgetFactory {
   BuildOp get tagFont => const BuildOp.v2(

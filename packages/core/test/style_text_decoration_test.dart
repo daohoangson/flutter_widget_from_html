@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '_.dart';
 
@@ -107,6 +109,152 @@ void main() {
           '<span style="text-decoration-color: currentcolor">bar</span></span>';
       final e = await explain(tester, html);
       expect(e, equals('[RichText:(:(+l/#FFFF0000:foo )(+l:bar))]'));
+    });
+
+    testWidgets('ignores theme decorationColor', (WidgetTester tester) async {
+      const html = '<u style="color: red">foo</u>';
+      final e = await explain(
+        tester,
+        null,
+        hw: DefaultTextStyle.merge(
+          style: const TextStyle(decorationColor: Color(0xFF00FF00)),
+          child: HtmlWidget(html, key: hwKey),
+        ),
+      );
+      expect(e, equals('[RichText:(#FFFF0000+u:foo)]'));
+    });
+
+    testWidgets('keeps app decorationColor', (WidgetTester tester) async {
+      const html = 'foo <span style="color: red">bar</span>';
+      final e = await explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          html,
+          key: hwKey,
+          textStyle: const TextStyle(
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0xFF00FF00),
+          ),
+        ),
+      );
+      expect(
+        e,
+        equals('[RichText:(+u/#FF00FF00:foo (#FFFF0000+u/#FF00FF00:bar))]'),
+      );
+    });
+
+    testWidgets('keeps app decorationColor with another line', (tester) async {
+      const html =
+          '<s style="color: red">foo</s> <u style="color: red">bar</u>';
+      final e = await explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          html,
+          key: hwKey,
+          textStyle: const TextStyle(
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0xFF00FF00),
+          ),
+        ),
+      );
+      expect(
+        e,
+        equals(
+          '[RichText:(+u/#FF00FF00:'
+          '(#FFFF0000+l/#FF00FF00+u/#FF00FF00:foo)'
+          '(+u/#FF00FF00: )'
+          '(#FFFF0000+u:bar)'
+          ')]',
+        ),
+      );
+    });
+
+    group('resolves on the decorating element', () {
+      const red = '#FFFF0000';
+      const green = '#FF00FF00';
+      const blue = '#FF0000FF';
+      const cases = {
+        'child color': (
+          '<u style="color: red">A<span style="color: blue">B</span>C</u>',
+          '[RichText:(:($red+u:A)($blue+u/$red:B)($red+u:C))]',
+        ),
+        'color after line': (
+          '<span style="text-decoration: underline; color: red">A'
+              '<span style="color: blue">B</span></span>',
+          '[RichText:(:($red+u:A)($blue+u/$red:B))]',
+        ),
+        'explicit color': (
+          '<u style="color: red; text-decoration-color: #0f0">A'
+              '<span style="color: blue">B</span></u>',
+          '[RichText:(:($red+u/$green:A)($blue+u/$green:B))]',
+        ),
+        'explicit color before line': (
+          '<span style="text-decoration-color: #0f0; '
+              'text-decoration-line: underline">A'
+              '<span style="color: blue">B</span></span>',
+          '[RichText:(:(+u/$green:A)($blue+u/$green:B))]',
+        ),
+        'explicit currentcolor': (
+          '<u style="color: red; text-decoration-color: currentcolor">A'
+              '<span style="color: blue">B</span></u>',
+          '[RichText:(:($red+u:A)($blue+u/$red:B))]',
+        ),
+        'child with none': (
+          '<u style="color: red">A'
+              '<u style="color: blue; text-decoration: none">B</u></u>',
+          '[RichText:(:($red+u:A)($blue+u/$red:B))]',
+        ),
+        'child with its own line': (
+          '<u style="color: red">A<u style="color: blue">B</u></u>',
+          '[RichText:(:($red+u:A)($blue+u:B))]',
+        ),
+        'explicit color, child with another line': (
+          '<u style="color: red; text-decoration-color: #0f0">A'
+              '<span style="color: blue; text-decoration-line: line-through">B'
+              '</span>C</u>',
+          '[RichText:(:($red+u/$green:A)'
+              '($blue+l/$green+u/$green:B)'
+              '($red+u/$green:C))]',
+        ),
+        'explicit color, grandchild with another line': (
+          '<u style="text-decoration-color: #0f0">A'
+              '<s style="color: red">B'
+              '<span style="color: blue; text-decoration-line: overline">C'
+              '</span></s></u>',
+          '[RichText:(:(+u/$green:A)'
+              '($red+l/$green+u/$green:B)'
+              '($blue+l/$green+o/$green+u/$green:C))]',
+        ),
+        'explicit color, child with same line': (
+          '<u style="text-decoration-color: #0f0">A'
+              '<u style="color: blue">B</u></u>',
+          '[RichText:(:(+u/$green:A)($blue+u:B))]',
+        ),
+        'explicit currentcolor, child with another line': (
+          '<u style="color: red; text-decoration-color: currentcolor">A'
+              '<s style="color: blue">B</s></u>',
+          '[RichText:(:($red+u:A)($blue+l+u:B))]',
+        ),
+        'explicit colors on both, child with another line': (
+          '<u style="text-decoration-color: #0f0">A'
+              '<s style="color: blue; text-decoration-color: red">B</s></u>',
+          '[RichText:(:(+u/$green:A)($blue+l/$red+u/$red:B))]',
+        ),
+        'color of undecorated parent': (
+          '<span style="text-decoration-color: #0f0">A'
+              '<u style="color: red">B</u></span>',
+          '[RichText:(:(:A)($red+u:B))]',
+        ),
+      };
+
+      for (final entry in cases.entries) {
+        testWidgets(entry.key, (WidgetTester tester) async {
+          final (html, expected) = entry.value;
+          expect(await explain(tester, html), equals(expected));
+        });
+      }
     });
   });
 

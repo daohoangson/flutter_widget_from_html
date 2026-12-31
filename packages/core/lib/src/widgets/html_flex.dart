@@ -978,7 +978,9 @@ class RenderHtmlFlex extends RenderBox
 
         if (canFlex && childSize.mainAxisExtent > maxMainSize) {
           // e.g. child is wider than available width -> flex it
-          final newFlex = (childSize.mainAxisExtent - maxMainSize).toInt();
+          final overflow = childSize.mainAxisExtent - maxMainSize;
+          // Retry an infinite measurement with bounded flex constraints.
+          final newFlex = overflow.isFinite ? overflow.toInt() : 1;
           _fwfhFlexByRenderBox[child] = newFlex;
           totalFlex += newFlex;
           firstFlexChild ??= child;

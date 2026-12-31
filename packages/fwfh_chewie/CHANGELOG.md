@@ -2,6 +2,12 @@
 
 - Import `package:flutter/widgets.dart` instead of `package:flutter/material.dart` in the video player (widgets APIs only).
 
+## 0.17.0
+
+- Add support for flutter_widget_from_html_core@0.18.0 (#1632)
+- Update minimum chewie to 1.16.2 and video_player to 2.14.0 (#1632)
+- Requires Flutter 3.44 or later (#1632)
+
 ## 0.17.0-beta.1
 
 - Add support for flutter_widget_from_html_core@0.18.0-beta.1 (#1632)

@@ -30,6 +30,16 @@ class TextStyleDecorationColor {
   const TextStyleDecorationColor(this.value);
 }
 
+/// The text decoration line of the element itself, without its ancestors'.
+///
+/// See [TextStyle.decoration].
+@immutable
+class TextStyleDecorationLine {
+  final TextDecoration value;
+
+  const TextStyleDecorationLine(this.value);
+}
+
 /// The height of text.
 ///
 /// See [TextStyle.height].

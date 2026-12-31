@@ -220,7 +220,7 @@ void main() {
         explained,
         equals(
           '[CssSizing:$sizingConstraints,child='
-          '[Image:image=MemoryImage(bytes, scale: 1.0)]'
+          '[Image:image=DataUriImage(scale: 1.0)]'
           ']',
         ),
       );

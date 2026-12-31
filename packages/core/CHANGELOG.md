@@ -1,3 +1,30 @@
+## 0.18.0
+
+- Add support for Flutter and material_ui Material themes with automatic detection and a `materialThemeMode` override (#1632)
+- Requires Flutter 3.44 or later (#1632)
+- Add support for CSS `box-shadow` on block elements (#1644, authored by @nogringo)
+- Add support for the `bgcolor` attribute on tables, row groups, rows and cells (#1638, authored by @nogringo)
+- **Breaking:** `WidgetFactory.buildDecoration` overrides must accept the new optional `List<BoxShadow>? boxShadow` parameter (#1644, authored by @nogringo)
+- **Breaking:** `DomElementExtension.styles` now returns an unmodifiable list. Make a copy before modifying the list (#1658, authored by @palmoni5)
+- Remove the unused `cupertino_ui` dependency (#1679)
+- Parse CSS color names and functions case-insensitively (#1689, authored by @nogringo)
+- Ignore invalid hex colors instead of throwing (#1663, authored by @palmoni5)
+- Use the declaring element's current color for underlines (#1685, authored by @nogringo)
+- Center narrower children with auto margins under tight constraints (#1683, authored by @nogringo)
+- Align top and bottom inline boxes to CSS line boxes, including lines without text (#1646, #1684)
+- Handle infinite measurements in flex layouts (#1686)
+- Avoid layout assertions in sized blocks with inline images (#1664, authored by @nogringo)
+- Merge vertical margins without mutating placeholders (#1659, authored by @palmoni5)
+- Keep the same build future when rebuilding an unchanged `HtmlWidget` (#1662, authored by @palmoni5)
+- Cache parsed inline CSS and speed up text-span assembly (#1658, #1661, authored by @palmoni5)
+- Skip `<title>` elements like `<style>` and `<script>` (#1665, authored by @nogringo)
+- Render empty block borders at full width (#1643, authored by @nogringo)
+- Dispose list-marker text painters (#1652)
+- Fix table padding placement inside borders (#1690, authored by @nogringo)
+- Center tables without stretching them to full width (#1640, authored by @nogringo)
+- Keep single-cell rows from wrapping their cell in a row-level operation (#1639, authored by @nogringo)
+- Preserve line breaks at block boundaries (#1637)
+
 ## 0.18.0-beta.1
 
 - Add support for Flutter and material_ui Material themes with automatic detection and a materialThemeMode override (#1632)

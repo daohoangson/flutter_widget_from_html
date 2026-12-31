@@ -849,6 +849,21 @@ void main() {
       });
     });
 
+    testWidgets('renders functions in uppercase', (tester) async {
+      const html = '<span style="color: RGB(255, 0, 0)">a</span>'
+          '<span style="color: RGBA(0, 0, 0, 0.5)">b</span>'
+          '<span style="color: HSL(120, 100%, 50%)">c</span>'
+          '<span style="color: HSLA(0, 0%, 0%, 0.5)">d</span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals(
+          '[RichText:(:(#FFFF0000:a)(#80000000:b)'
+          '(#FF00FF00:c)(#80000000:d))]',
+        ),
+      );
+    });
+
     testWidgets('ignores currentcolor', (WidgetTester tester) async {
       const html = '<span style="color: currentcolor">Foo</span>';
       final explained = await explain(tester, html);
@@ -1397,6 +1412,67 @@ void main() {
         ),
       );
     });
+
+    testWidgets('renders normal', (WidgetTester tester) async {
+      const html = '<b>Foo <span style="font-weight: normal">bar</span></b>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:(+b:Foo )(:bar))]'));
+    });
+
+    testWidgets('renders normal over tag style', (WidgetTester tester) async {
+      const html = '<b style="font-weight: normal">Foo <b>bar</b></b>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:(:Foo )(+b:bar))]'));
+    });
+
+    testWidgets('renders uppercase normal over tag style', (tester) async {
+      const html = '<b style="font-weight: NORMAL">Foo</b>';
+      expect(await explain(tester, html), '[RichText:(:Foo)]');
+    });
+
+    testWidgets('renders uppercase bolder', (tester) async {
+      const html = '<span style="font-weight: BOLDER">Foo</span>';
+      expect(await explain(tester, html), '[RichText:(+b:Foo)]');
+    });
+
+    testWidgets('renders uppercase lighter over tag style', (tester) async {
+      const html = '<b style="font-weight: LIGHTER">Foo</b>';
+      expect(await explain(tester, html), '[RichText:(+w0:Foo)]');
+    });
+
+    testWidgets('renders bolder', (WidgetTester tester) async {
+      const html = '<span style="font-weight: 300">a'
+          '<span style="font-weight: bolder">b'
+          '<span style="font-weight: bolder">c'
+          '<span style="font-weight: bolder">d'
+          '<span style="font-weight: bolder">e'
+          '</span></span></span></span></span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals('[RichText:(:(+w2:a)(:b)(+b:c)(+w8:d)(+w8:e))]'),
+      );
+    });
+
+    testWidgets('renders lighter', (WidgetTester tester) async {
+      const html = '<span style="font-weight: 900">a'
+          '<span style="font-weight: lighter">b'
+          '<span style="font-weight: lighter">c'
+          '<span style="font-weight: lighter">d'
+          '<span style="font-weight: lighter">e'
+          '</span></span></span></span></span>';
+      final explained = await explain(tester, html);
+      expect(
+        explained,
+        equals('[RichText:(:(+w8:a)(+b:b)(:c)(+w0:d)(+w0:e))]'),
+      );
+    });
+
+    testWidgets('renders bolder in plain text', (WidgetTester tester) async {
+      const html = 'Foo <span style="font-weight: bolder">bar</span>';
+      final explained = await explain(tester, html);
+      expect(explained, equals('[RichText:(:Foo (+b:bar))]'));
+    });
   });
 
   group('text-overflow', () {
@@ -1463,6 +1539,93 @@ void main() {
       const html = '<div style="white-space: pre">$text</div>';
       final explained = await explain(tester, html);
       expect(explained, equals('[CssBlock:child=[RichText:(:$text)]]'));
+    });
+
+    testWidgets('#1243: pre-wrap preserves inline whitespace', (tester) async {
+      const value = 'First\n  Second';
+      const html =
+          '<div><span style="white-space: pre-wrap">$value</span></div>';
+      final explained = await explain(tester, html);
+      expect(explained, contains(value));
+    });
+
+    testWidgets('#1243: leading whitespace follows its own span',
+        (tester) async {
+      const html = '<div><span style="white-space: pre-wrap">A</span>'
+          '<span>\n  B</span></div>';
+      await explain(tester, html);
+      expect(findText('A B'), findsOneWidget);
+    });
+
+    testWidgets('#1243: leading whitespace in pre-wrap is kept',
+        (tester) async {
+      const html = '<div><span>A</span>'
+          '<span style="white-space: pre-wrap">\n  B</span></div>';
+      await explain(tester, html);
+      expect(findText('A\n  B'), findsOneWidget);
+    });
+
+    testWidgets('#1243: trailing whitespace in pre-wrap is kept',
+        (tester) async {
+      const html =
+          '<div><span style="white-space: pre-wrap">A\n  </span>B</div>';
+      await explain(tester, html);
+      expect(findText('A\n  B'), findsOneWidget);
+    });
+
+    testWidgets('#1243: an invalid value does not cancel pre-wrap',
+        (tester) async {
+      const html =
+          '<pre style="white-space: pre-wrap; white-space: invalid">Foo</pre>';
+      await explain(tester, html);
+      expect(find.byType(SingleChildScrollView), findsNothing);
+    });
+
+    testWidgets('#1243: matching custom and inline pre scroll only once',
+        (tester) async {
+      await explain(
+        tester,
+        null,
+        hw: HtmlWidget(
+          '<pre style="white-space: pre-wrap">'
+          '<span style="white-space: pre">Foo</span></pre>',
+          key: hwKey,
+          customStylesBuilder: (element) =>
+              element.localName == 'span' ? {'white-space': 'pre'} : null,
+        ),
+      );
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+
+    testWidgets('#1243: pre-wrap allows wrapping inside PRE', (tester) async {
+      const code = 'one two three four five six';
+      Future<Size> render(String style,
+          [String content = '<code>$code</code>']) async {
+        await explain(
+          tester,
+          null,
+          hw: SizedBox(
+            width: 80,
+            child: HtmlWidget(
+              '<pre$style>$content</pre>',
+              key: hwKey,
+            ),
+          ),
+        );
+        return tester.getSize(findText(code));
+      }
+
+      final original = await render('');
+      final wrapped = await render(' style="white-space: pre-wrap"');
+      expect(wrapped.width, lessThanOrEqualTo(80));
+      expect(wrapped.height, greaterThan(original.height));
+
+      final nested = await render(
+        ' style="white-space: pre-wrap"',
+        '<span style="white-space: pre">$code</span>',
+      );
+      expect(nested.height, original.height);
+      expect(nested.width, original.width);
     });
 
     testWidgets('renders normal', (tester) async {

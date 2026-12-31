@@ -10,9 +10,15 @@ class TagPre {
   BuildOp get buildOp => BuildOp(
         debugLabel: kTagPre,
         defaultStyles: _defaultStyles,
-        onRenderBlock: (tree, placeholder) => placeholder.wrapWith(
-          (_, child) => wf.buildHorizontalScrollView(tree, child),
-        ),
+        onRenderBlock: (tree, placeholder) {
+          if (text_ops.whitespaceValue(tree) == kCssWhitespacePreWrap) {
+            return placeholder;
+          }
+
+          return placeholder.wrapWith(
+            (_, child) => wf.buildHorizontalScrollView(tree, child),
+          );
+        },
         priority: Priority.tagPre,
       );
 

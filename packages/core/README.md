@@ -19,7 +19,7 @@ Add this to your app's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_widget_from_html_core: ^0.18.0-beta.1
+  flutter_widget_from_html_core: ^0.18.0
 ```
 
 ## Usage
@@ -174,6 +174,7 @@ These tags and their contents will be ignored:
   - border-top-right-radius: 2 values or 1 value in `em`, `pt` and `px`
   - border-bottom-right-radius: 2 values or 1 value in `em`, `pt` and `px`
   - border-bottom-left-radius: 2 values or 1 value in `em`, `pt` and `px`
+- box-shadow: 2, 3 or 4 lengths (x y blur spread) with an optional color, multiple shadows supported. `inset` shadows are ignored
 - color: hex values, `rgb()`, `hsl()` or named colors
 - direction (similar to `dir` attribute)
 - display: block/flex/inline/inline-block/none
@@ -185,7 +186,7 @@ These tags and their contents will be ignored:
 - font-family
 - font-size: absolute (`xx-small` through `xxx-large`), relative (`larger`, `smaller`) or values in `em`, `%`, `pt` and `px`
 - font-style: italic/normal
-- font-weight: bold/normal/100..900
+- font-weight: bold/normal/bolder/lighter/100..900
 - line-height: `normal`, number or value in `em`, `%`, `pt` and `px`
 - margin: 4 values, 3 values, 2 values or 1 value in `em`, `pt` and `px`
   - margin-top, margin-right, margin-bottom, margin-left
@@ -211,7 +212,7 @@ These tags and their contents will be ignored:
   - 3 values (x y color, color x y)
   - Or 2 values (x y)
   - Multiple shadows
-- white-space: pre/normal/nowrap
+- white-space: pre/pre-wrap/normal/nowrap
 - Sizing: `auto` or values in `em`, `%`, `pt` and `px`
   - width, max-width, min-width
   - height, max-height, min-height

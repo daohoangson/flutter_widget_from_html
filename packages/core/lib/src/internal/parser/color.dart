@@ -10,7 +10,7 @@ CssColor? tryParseColor(css.Expression? expression) {
   }
 
   if (expression is css.FunctionTerm) {
-    switch (expression.text) {
+    switch (expression.text.toLowerCase()) {
       case 'hsl':
       case 'hsla':
         final params = expression.params;
@@ -77,7 +77,7 @@ CssColor? tryParseColor(css.Expression? expression) {
       return CssColor(value);
     }
   } else if (expression is css.LiteralTerm) {
-    switch (expression.valueAsString) {
+    switch (expression.valueAsString.toLowerCase()) {
       case kCssColorCurrentColor:
         return CssColor.current();
       case kCssColorTransparent:
