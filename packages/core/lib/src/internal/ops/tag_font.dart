@@ -18,21 +18,15 @@ const kCssFontSizeXSmall = 'x-small';
 const kCssFontSizeXxSmall = 'xx-small';
 const kCssFontSizeLarger = 'larger';
 const kCssFontSizeSmaller = 'smaller';
-const kCssFontSizes = {
-  '1': kCssFontSizeXSmall,
-  '2': kCssFontSizeSmall,
-  '3': kCssFontSizeMedium,
-  '4': kCssFontSizeLarge,
-  '5': kCssFontSizeXLarge,
-  '6': kCssFontSizeXxLarge,
-  '7': kCssFontSizeXxxLarge,
-  '-2': kCssFontSizeXSmall,
-  '-1': kCssFontSizeSmall,
-  '+1': kCssFontSizeLarge,
-  '+2': kCssFontSizeXLarge,
-  '+3': kCssFontSizeXxLarge,
-  '+4': kCssFontSizeXxxLarge,
-};
+const _fontSizes = [
+  kCssFontSizeXSmall,
+  kCssFontSizeSmall,
+  kCssFontSizeMedium,
+  kCssFontSizeLarge,
+  kCssFontSizeXLarge,
+  kCssFontSizeXxLarge,
+  kCssFontSizeXxxLarge,
+];
 
 const kCssFontStyle = 'font-style';
 const kCssFontStyleItalic = 'italic';
@@ -55,11 +49,30 @@ extension TagFont on WidgetFactory {
     final attrs = element.attributes;
     final color = attrs[kAttributeFontColor];
     final fontFace = attrs[kAttributeFontFace];
-    final fontSize = kCssFontSizes[attrs[kAttributeFontSize] ?? ''];
+    final fontSize = _parseFontSize(attrs[kAttributeFontSize]);
     return {
       if (color != null) kCssColor: color,
       if (fontFace != null) kCssFontFamily: fontFace,
       if (fontSize != null) kCssFontSize: fontSize,
     };
   }
+}
+
+// HTML's legacy font size accepts ASCII whitespace and an integer prefix.
+// Two digits after leading zeroes are enough to determine the clamped size.
+final _fontSizePrefix = RegExp(r'^[\t\n\f\r ]*([+-]?)0*([0-9]{1,2})');
+
+String? _parseFontSize(String? value) {
+  final match = value == null ? null : _fontSizePrefix.firstMatch(value);
+  if (match == null) {
+    return null;
+  }
+
+  final magnitude = int.parse(match[2]!);
+  final size = switch (match[1]) {
+    '+' => 3 + magnitude,
+    '-' => 3 - magnitude,
+    _ => magnitude,
+  };
+  return _fontSizes[size.clamp(1, _fontSizes.length) - 1];
 }
