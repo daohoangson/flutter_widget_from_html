@@ -86,7 +86,7 @@ extension CssLiteralTermExtension on css.LiteralTerm {
       return v.name;
     }
 
-    if (v is String) {
+    if (v is String && v.length > 1) {
       final first = v.codeUnitAt(0);
       final last = v.codeUnitAt(v.length - 1);
       if (first == last) {

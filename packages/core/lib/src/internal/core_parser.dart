@@ -39,7 +39,7 @@ const kSuffixTop = '-top';
 
 int? tryParseMaxLines(css.Expression? expression) {
   if (expression is css.LiteralTerm) {
-    if (expression is css.NumberTerm) {
+    if (expression is css.NumberTerm && expression is! css.ItemTerm) {
       return expression.number.ceil();
     }
 
