@@ -31,6 +31,11 @@ Future<String> explain(
   bool useExplainer = true,
   Duration delay = const Duration(milliseconds: 10),
 }) async {
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => Future.delayed(Duration.zero));
+  });
+
   final explained = await helper.explain(
     tester,
     null,

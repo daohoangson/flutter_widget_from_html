@@ -392,6 +392,7 @@ void main() {
     });
 
     testWidgets('executes errorBuilder', (WidgetTester tester) async {
+      addTearDown(helper.clearImageCache);
       const html = 'Foo <img src="data:image/jpg;base64,xxxx" /> bar';
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: HtmlWidget(html))),

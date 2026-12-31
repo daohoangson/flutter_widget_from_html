@@ -21,6 +21,7 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  leak_tracker_flutter_testing: any
   lint: any
   plugin_platform_interface: any
   video_player_platform_interface: ^6.9.0

@@ -6,6 +6,7 @@ import '../../core/test/_.dart' as helper;
 import '../../fwfh_cached_network_image/test/_.dart'
     as fwfh_cached_network_image;
 import '../../fwfh_chewie/test/_.dart' as fwfh_chewie;
+import '../../fwfh_chewie/test/mock_video_player_platform.dart';
 import '../../fwfh_just_audio/test/_.dart' as fwfh_just_audio;
 import '../../fwfh_svg/test/_.dart' as fwfh_svg;
 import '../../fwfh_webview/test/_.dart' as fwfh_webview;
@@ -39,6 +40,11 @@ Future<String> explain(
   bool useExplainer = true,
 }) {
   key ??= helper.hwKey;
+  mockVideoPlayerPlatform();
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => Future.delayed(Duration.zero));
+  });
   return helper.explain(
     tester,
     null,

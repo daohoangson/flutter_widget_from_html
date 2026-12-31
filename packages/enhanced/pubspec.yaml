@@ -48,6 +48,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   golden_toolkit: ^0.15.0
+  leak_tracker_flutter_testing: any
   lint: any
   material_ui: ^1.2.0
   mocktail: ^1.0.0
