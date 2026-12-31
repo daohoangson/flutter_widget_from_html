@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
@@ -66,7 +67,9 @@ class Flattener implements Flattened {
     final scopedInheritanceResolvers = _inheritanceResolvers;
     final placeholder = WidgetPlaceholder.lazy(
       child,
-      debugLabel: '${scopedTree.element.localName}--Flattener.inlineWidget',
+      debugLabel: kDebugMode
+          ? '${scopedTree.element.localName}--Flattener.inlineWidget'
+          : null,
     );
 
     placeholder.wrapWith((context, widget) {
@@ -102,10 +105,12 @@ class Flattener implements Flattened {
   void widget(Widget value) {
     _completeLoop();
 
-    final debugLabel = '${_bit.parent.element.localName}--Flattener.widget';
+    final debugLabel = kDebugMode
+        ? '${_bit.parent.element.localName}--Flattener.widget'
+        : null;
     final placeholder = WidgetPlaceholder.lazy(value, debugLabel: debugLabel);
     _widgets.add(placeholder);
-    _logger.finest('Added ${placeholder.debugLabel} widget');
+    _logger.finest(() => 'Added ${placeholder.debugLabel} widget');
   }
 
   @override
@@ -353,11 +358,11 @@ class Flattener implements Flattened {
 
           return wf.buildText(tree, resolved, span);
         },
-        debugLabel: '${tree.element.localName}--text',
+        debugLabel: kDebugMode ? '${tree.element.localName}--text' : null,
       );
 
       _widgets.add(placeholder);
-      _logger.finest('Added ${placeholder.debugLabel} widget');
+      _logger.finest(() => 'Added ${placeholder.debugLabel} widget');
     }
 
     if (!usesTextBoundary) {
@@ -513,10 +518,10 @@ class Flattener implements Flattened {
           textDirection: resolved.get<TextDirection>() ?? TextDirection.ltr,
         );
       },
-      debugLabel: '${tree.element.localName}--line-break',
+      debugLabel: kDebugMode ? '${tree.element.localName}--line-break' : null,
     );
     _widgets.add(placeholder);
-    _logger.finest('Added ${placeholder.debugLabel} widget');
+    _logger.finest(() => 'Added ${placeholder.debugLabel} widget');
   }
 
   GestureRecognizer? _getInlineRecognizer(
