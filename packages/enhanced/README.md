@@ -138,6 +138,7 @@ selected mode.
 ## Callbacks
 
 - onTapUrl: return `true` to indicate the URL tap was handled; when not handled and the URL is an in-page anchor (e.g. `#id` or `${baseUrl}#id`), it scrolls to the anchor automatically.
+  - To center an anchor programmatically, give `HtmlWidget` a `GlobalKey<HtmlWidgetState>` and call `key.currentState?.scrollToAnchor('id', alignment: 0.5)`. The default alignment is `0.0` (start).
 - onTapImage: receives `ImageMetadata`; access the first source via `image.sources.first.url`.
 - onLoadingBuilder: shown while the widget/image is loading; receives `loadingProgress` (0.0–1.0 or null).
 - onErrorBuilder: shown when a complex element fails to render; receives the thrown `error`.

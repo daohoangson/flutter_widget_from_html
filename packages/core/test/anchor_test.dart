@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 // ScrollCacheExtent is exported through material.dart only from Flutter 3.50.
 // The backward-compatibility job still compiles this test on Flutter 3.44.
@@ -230,6 +232,74 @@ void main() {
       });
 
       group('scrollToAnchor', () {
+        // https://github.com/daohoangson/flutter_widget_from_html/issues/884
+        testWidgets('centers a lazy ListView anchor', (tester) async {
+          final html =
+              '${htmlAsc * 3}<div id="target">Heading</div>${htmlDesc * 3}';
+          await pumpWidget(tester, _ListViewTestApp(html: html));
+          final heading = findText('Heading');
+          expect(heading, findsNothing);
+
+          final state = globalKey.currentState!;
+          final centered = state.scrollToAnchor('target', alignment: 0.5);
+          await tester.pumpAndSettle();
+          expect(await centered, isTrue);
+          expect(_onTapAnchorResults, equals({'target': true}));
+          expect(tester.getCenter(heading).dy, closeTo(100, 0.1));
+
+          final atStart = state.scrollToAnchor('target');
+          await tester.pumpAndSettle();
+          expect(await atStart, isTrue);
+          expect(tester.getTopLeft(heading).dy, closeTo(0, 0.1));
+        });
+
+        testWidgets('aligns a SliverList anchor after scrolling up',
+            (tester) async {
+          final keyBottom = GlobalKey();
+          await pumpWidget(tester, _SliverListTestApp(keyBottom: keyBottom));
+          await tester.scrollUntilVisible(find.byKey(keyBottom), 100);
+          expect(_targetFinder, findsNothing);
+
+          final scrolled = globalKey.currentState!.scrollToAnchor(
+            'target',
+            alignment: 1,
+          );
+          await tester.pumpAndSettle();
+          expect(await scrolled, isTrue);
+          final anchor = find.descendant(
+            of: _targetFinder,
+            matching: find.byType(SizedBox),
+          );
+          expect(tester.getBottomLeft(anchor).dy, closeTo(200, 0.1));
+        });
+
+        testWidgets('keeps alignment across async URL callbacks',
+            (tester) async {
+          final first = Completer<bool>();
+          var calls = 0;
+          Widget page(String heading) => SingleChildScrollView(
+                child: HtmlWidget(
+                  '${htmlAsc * 3}<div id="target">$heading</div>${htmlDesc * 3}',
+                  key: globalKey,
+                  onTapUrl: (url) {
+                    expect(url, '#target');
+                    return ++calls == 1 ? first.future : true;
+                  },
+                ),
+              );
+
+          await pumpWidget(tester, page('Title'));
+          final state = globalKey.currentState!;
+          final centered = state.scrollToAnchor('target', alignment: 0.5);
+          expect(await state.scrollToAnchor('target'), isTrue);
+          await pumpWidget(tester, page('Heading'));
+          first.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(await centered, isTrue);
+          expect(tester.getCenter(findText('Heading')).dy, closeTo(100, 0.1));
+        });
+
         testWidgets('Column', (tester) async {
           await pumpWidget(tester, const _ColumnTestApp());
 
