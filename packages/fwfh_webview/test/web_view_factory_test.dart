@@ -319,6 +319,9 @@ void main() {
   });
 
   group('data-src attribute', () {
+    const dataUri = 'data:image/gif;base64,'
+        'R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
     testWidgets('renders with data-src', (tester) async {
       const html = '<iframe data-src="$src"></iframe>';
       final explained = await explain(tester, html);
@@ -335,6 +338,48 @@ void main() {
       const html = '<iframe data-src="$src" src=""></iframe>';
       final explained = await explain(tester, html);
       expect(explained, contains('url=$src,'));
+    });
+
+    testWidgets('falls back to data-src when src is a data URI',
+        (tester) async {
+      const html = '<iframe data-src="$src" src="$dataUri"></iframe>';
+      final explained = await explain(tester, html);
+      expect(explained, contains('url=$src,'));
+    });
+
+    testWidgets('falls back to data-src when src is about:blank',
+        (tester) async {
+      const html = '<iframe data-src="$src" src="about:blank"></iframe>';
+      final explained = await explain(tester, html);
+      expect(explained, contains('url=$src,'));
+    });
+
+    for (final placeholder in ['DATA:text/html,placeholder', 'ABOUT:blank']) {
+      testWidgets('falls back to data-src when src is $placeholder',
+          (tester) async {
+        final html = '<iframe data-src="$src" src="$placeholder"></iframe>';
+        final explained = await explain(tester, html);
+        expect(explained, contains('url=$src,'));
+      });
+    }
+
+    testWidgets('uses about:blank src when data-src is missing',
+        (tester) async {
+      const html = '<iframe src="about:blank"></iframe>';
+      final explained = await explain(tester, html);
+      expect(explained, contains('url=about:blank,'));
+    });
+
+    testWidgets('uses data URI src when data-src is missing', (tester) async {
+      const html = '<iframe src="$dataUri"></iframe>';
+      final explained = await explain(tester, html);
+      expect(explained, contains('url=$dataUri,'));
+    });
+
+    testWidgets('uses data URI src when data-src is bad', (tester) async {
+      const html = '<iframe data-src="bad" src="$dataUri"></iframe>';
+      final explained = await explain(tester, html);
+      expect(explained, contains('url=$dataUri,'));
     });
 
     testWidgets('uses src when data-src is missing', (tester) async {
